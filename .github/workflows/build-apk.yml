@@ -21,7 +21,6 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: 'stable'
           channel: 'stable'
 
       - name: Install dependencies
@@ -35,4 +34,3 @@ jobs:
         with:
           name: aman-app-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-          
