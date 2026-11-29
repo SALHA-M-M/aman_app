@@ -317,4 +317,4 @@ class LanguagePage extends StatelessWidget {
       body: const Center(child: Text('هنا تغيير اللغة', style: TextStyle(fontSize: 20))),
     );
   }
-}
+} 
