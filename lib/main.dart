@@ -13,100 +13,162 @@ class AmanApp extends StatelessWidget {
       title: 'تطبيق أمان',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E7D32)),
+        // تطبيق ألوان التصميم (أخضر وأزرق داكن)
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B5C3C)),
         useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA), // خلفية فاتحة
+        fontFamily: 'Cairo', // سنضيف هذا الخط في الخطوة التالية
       ),
-      home: const LoginPage(),
+      home: const MainScreen(),
     );
   }
 }
 
-// --- 1. تسجيل الدخول ---
-class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+// --- الشاشة الرئيسية (مع شريط التنقل السفلي) ---
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int _selectedIndex = 0;
+
+  // قائمة الصفحات اللي راح تتنقل بينها من الشريط السفلي
+  final List<Widget> _pages = [
+    const HomePage(),
+    const Center(child: Text('درع العائلة', style: TextStyle(fontSize: 24))),
+    const Center(child: Text('الفحص', style: TextStyle(fontSize: 24))),
+    const Center(child: Text('الحساب', style: TextStyle(fontSize: 24))),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset('assets/logo.png', height: 100),
-              const SizedBox(height: 20),
-              const Text('تسجيل الدخول', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 30),
-              const TextField(decoration: InputDecoration(labelText: 'البريد الإلكتروني', border: OutlineInputBorder())),
-              const SizedBox(height: 15),
-              const TextField(decoration: InputDecoration(labelText: 'كلمة المرور', border: OutlineInputBorder()), obscureText: true),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomePage())),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 50)),
-                child: const Text('دخول', style: TextStyle(fontSize: 18)),
-              ),
-            ],
-          ),
-        ),
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: const Color(0xFF0B5C3C),
+        unselectedItemColor: Colors.grey,
+        currentIndex: _selectedIndex,
+        onTap: (index) {
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),
+          BottomNavigationBarItem(icon: Icon(Icons.family_restroom), label: 'العائلة'),
+          BottomNavigationBarItem(icon: Icon(Icons.security), label: 'الفحص'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'حسابي'),
+        ],
       ),
     );
   }
 }
 
-// --- 2. الصفحة الرئيسية ---
+// --- صفحة الرئيسية (الشبكة والمربعات) ---
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('أمان'),
-        backgroundColor: const Color(0xFF1E7D32),
-        foregroundColor: Colors.white,
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const DrawerHeader(
-              decoration: BoxDecoration(color: Color(0xFF1E7D32)),
-              child: Center(child: Text('قائمة أمان', style: TextStyle(color: Colors.white, fontSize: 24))),
+            // الترحيب
+            const Text(
+              'مرحباً بك في أمان',
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF0B192C)),
             ),
-            ListTile(leading: const Icon(Icons.home), title: const Text('الرئيسية'), onTap: () => Navigator.pop(context)),
-            ListTile(leading: const Icon(Icons.history), title: const Text('سجل الفحوصات'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const HistoryPage())); }),
-            ListTile(leading: const Icon(Icons.family_restroom), title: const Text('درع العائلة'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const FamilyShieldPage())); }),
-            ListTile(leading: const Icon(Icons.settings), title: const Text('الإعدادات'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const SettingsPage())); }),
-            ListTile(leading: const Icon(Icons.info), title: const Text('نبذة عن التطبيق'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const AboutPage())); }),
-            ListTile(leading: const Icon(Icons.shield), title: const Text('التوعية'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const AwarenessPage())); }),
-            ListTile(leading: const Icon(Icons.sms), title: const Text('محاكاة SMS'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const SmsSimulationPage())); }),
-            ListTile(leading: const Icon(Icons.image), title: const Text('فحص الصور'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const ImageCheckPage())); }),
-            ListTile(leading: const Icon(Icons.language), title: const Text('اللغة'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (context) => const LanguagePage())); }),
-            ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () { Navigator.pop(context); Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginPage())); }),
+            const Text(
+              'نحن هنا لحمايتك من الاحتيال الرقمي',
+              style: TextStyle(fontSize: 16, color: Colors.grey),
+            ),
+            const SizedBox(height: 20),
+            
+            // شبكة الأزرار (مثل الصورة)
+            GridView.count(
+              crossAxisCount: 2, // مربعين في كل صف
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 15,
+              mainAxisSpacing: 15,
+              childAspectRatio: 1.2,
+              children: [
+                _buildMenuCard(
+                  context,
+                  title: 'فحص الرسائل',
+                  icon: Icons.message,
+                  color: Colors.blue,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MessageCheckPage())),
+                ),
+                _buildMenuCard(
+                  context,
+                  title: 'فحص الروابط',
+                  icon: Icons.link,
+                  color: Colors.green,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LinkCheckPage())),
+                ),
+                _buildMenuCard(
+                  context,
+                  title: 'الدرع الذكي',
+                  icon: Icons.shield,
+                  color: Colors.deepPurple,
+                  onTap: () {},
+                ),
+                _buildMenuCard(
+                  context,
+                  title: 'فحص الصور',
+                  icon: Icons.image,
+                  color: Colors.pink,
+                  onTap: () {},
+                ),
+                _buildMenuCard(
+                  context,
+                  title: 'التوعية الأمنية',
+                  icon: Icons.school,
+                  color: Colors.orange,
+                  onTap: () {},
+                ),
+                _buildMenuCard(
+                  context,
+                  title: 'درع العائلة',
+                  icon: Icons.group,
+                  color: Colors.amber,
+                  onTap: () {},
+                ),
+              ],
+            ),
           ],
         ),
       ),
-      body: Center(
+    );
+  }
+
+  // تصميم المربع الخاص بكل زر
+  Widget _buildMenuCard(BuildContext context, {required String title, required IconData icon, required Color color, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
+      child: Card(
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         child: Padding(
-          padding: const EdgeInsets.all(20.0),
+          padding: const EdgeInsets.all(15.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image.asset('assets/logo.png', height: 100),
-              const SizedBox(height: 20),
-              const Text('تطبيق أمان', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 40),
-              ElevatedButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MessageCheckPage())),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 50)),
-                child: const Text('فحص الرسائل', style: TextStyle(fontSize: 18)),
-              ),
-              const SizedBox(height: 15),
-              ElevatedButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LinkCheckPage())),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 50)),
-                child: const Text('فحص الروابط', style: TextStyle(fontSize: 18)),
+              Icon(icon, size: 40, color: color),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -116,7 +178,7 @@ class HomePage extends StatelessWidget {
   }
 }
 
-// --- 3. فحص الرسائل ---
+// --- صفحة فحص الرسائل (بنفس تصميم الصورة) ---
 class MessageCheckPage extends StatefulWidget {
   const MessageCheckPage({super.key});
   @override
@@ -132,7 +194,7 @@ class _MessageCheckPageState extends State<MessageCheckPage> {
     String text = _controller.text;
     int score = 0;
     if (text.contains('جائزة') || text.contains('فزت') || text.contains('ربحت')) score += 3;
-    if (text.contains('OTP') || text.contains('رمز') || text.contains('الرمز السري')) score += 4;
+    if (text.contains('OTP') || text.contains('رمز')) score += 4;
     if (text.contains('bit.ly') || text.contains('http')) score += 3;
 
     setState(() {
@@ -145,16 +207,62 @@ class _MessageCheckPageState extends State<MessageCheckPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('فحص الرسائل'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: Padding(
+      appBar: AppBar(
+        title: const Text('فحص الرسائل', style: TextStyle(color: Colors.white)),
+        backgroundColor: const Color(0xFF0B5C3C),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
-            TextField(controller: _controller, maxLines: 5, decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'أدخل الرسالة هنا...')),
+            // مربع النص
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: const Offset(0, 5))],
+              ),
+              child: TextField(
+                controller: _controller,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.all(15),
+                  hintText: 'أدخل الرسالة هنا للتحقق منها...',
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
-            ElevatedButton(onPressed: _analyzeMessage, style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 50)), child: const Text('تحليل الرسالة', style: TextStyle(fontSize: 18))),
-            const SizedBox(height: 20),
-            Text(_result, style: TextStyle(fontSize: 18, color: _resultColor, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+            
+            // زر التحليل
+            ElevatedButton(
+              onPressed: _analyzeMessage,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0B5C3C),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 55),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              ),
+              child: const Text('تحليل الرسالة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 30),
+            
+            // النتيجة
+            if (_result.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: _resultColor.withOpacity(0.1),
+                  border: Border.all(color: _resultColor, width: 2),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Text(
+                  _result,
+                  style: TextStyle(fontSize: 20, color: _resultColor, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+              ),
           ],
         ),
       ),
@@ -162,159 +270,14 @@ class _MessageCheckPageState extends State<MessageCheckPage> {
   }
 }
 
-// --- 4. فحص الروابط ---
-class LinkCheckPage extends StatefulWidget {
+// --- صفحة فحص الروابط (مبسطة) ---
+class LinkCheckPage extends StatelessWidget {
   const LinkCheckPage({super.key});
   @override
-  State<LinkCheckPage> createState() => _LinkCheckPageState();
-}
-
-class _LinkCheckPageState extends State<LinkCheckPage> {
-  final TextEditingController _controller = TextEditingController();
-  String _result = '';
-  Color _resultColor = Colors.black;
-
-  void _analyzeLink() {
-    String text = _controller.text;
-    if (text.contains('bit.ly') || text.contains('http')) {
-      setState(() { _result = '🚨 احترس! هذا الرابط مشبوه.'; _resultColor = Colors.red; });
-    } else {
-      setState(() { _result = '⚠️ يرجى إدخال رابط صحيح.'; _resultColor = Colors.orange; });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('فحص الروابط'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            TextField(controller: _controller, decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'الصق الرابط هنا...')),
-            const SizedBox(height: 20),
-            ElevatedButton(onPressed: _analyzeLink, style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 50)), child: const Text('فحص الرابط', style: TextStyle(fontSize: 18))),
-            const SizedBox(height: 20),
-            Text(_result, style: TextStyle(fontSize: 18, color: _resultColor, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: const Text('فحص الروابط'), backgroundColor: const Color(0xFF0B5C3C), foregroundColor: Colors.white),
+      body: const Center(child: Text('هنا سيتم فحص الروابط قريباً', style: TextStyle(fontSize: 20))),
     );
   }
 }
-
-// --- 5. سجل الفحوصات ---
-class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('سجل الفحوصات'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: ListView(
-        children: const [
-          ListTile(leading: Icon(Icons.check_circle, color: Colors.green), title: Text('رسالة نصية'), subtitle: Text('اليوم - 10:24 ص'), trailing: Text('آمنة')),
-          ListTile(leading: Icon(Icons.warning, color: Colors.orange), title: Text('رابط مشبوه'), subtitle: Text('أمس - 8:15 م'), trailing: Text('مشبوه')),
-        ],
-      ),
-    );
-  }
-}
-
-// --- 6. درع العائلة ---
-class FamilyShieldPage extends StatelessWidget {
-  const FamilyShieldPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('درع العائلة'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: const Center(child: Text('هنا درع العائلة', style: TextStyle(fontSize: 20))),
-    );
-  }
-}
-
-// --- 7. الإعدادات ---
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: const Center(child: Text('هنا الإعدادات', style: TextStyle(fontSize: 20))),
-    );
-  }
-}
-
-// --- 8. النبذة ---
-class AboutPage extends StatelessWidget {
-  const AboutPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('نبذة'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: const Center(child: Text('تطبيق أمان لحماية كبار السن', style: TextStyle(fontSize: 20))),
-    );
-  }
-}
-
-// --- 9. التوعية ---
-class AwarenessPage extends StatelessWidget {
-  const AwarenessPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('التوعية'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: const Padding(
-        padding: EdgeInsets.all(20.0),
-        child: Text('1. لا تشارك رمز التحقق.\n2. تجنب الروابط المجهولة.', style: TextStyle(fontSize: 18)),
-      ),
-    );
-  }
-}
-
-// --- 10. محاكاة SMS ---
-class SmsSimulationPage extends StatelessWidget {
-  const SmsSimulationPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('محاكاة SMS'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.message, color: Colors.red),
-              title: const Text('مبروك لقد فزت بجائزة!'),
-              subtitle: const Text('أرسل الرمز السري هنا: bit.ly/3xyz'),
-              onTap: () { Navigator.push(context, MaterialPageRoute(builder: (context) => const MessageCheckPage())); },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// --- 11. فحص الصور ---
-class ImageCheckPage extends StatelessWidget {
-  const ImageCheckPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('فحص الصور'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: const Center(child: Text('هنا يتم فحص الصور (قريباً)', style: TextStyle(fontSize: 20))),
-    );
-  }
-}
-
-// --- 12. اللغة ---
-class LanguagePage extends StatelessWidget {
-  const LanguagePage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('اللغة'), backgroundColor: const Color(0xFF1E7D32), foregroundColor: Colors.white),
-      body: const Center(child: Text('هنا تغيير اللغة', style: TextStyle(fontSize: 20))),
-    );
-  }
-} 
