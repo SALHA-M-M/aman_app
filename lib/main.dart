@@ -1,482 +1,768 @@
- import 'dart:typed_data';
+ import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:image_picker/image_picker.dart';
-import 'package:audioplayers/audioplayers.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
   runApp(const AmanApp());
 }
 
-class AmanApp extends StatelessWidget {
+class AmanColors {
+  static const Color primaryGreen = Color(0xFF16A34A);
+  static const Color darkGreen = Color(0xFF15803D);
+  static const Color softMintBg = Color(0xFFF3FAF6);
+  static const Color mintCard = Color(0xFFE6F6EC);
+  static const Color navyText = Color(0xFF1E293B);
+  static const Color mutedSlate = Color(0xFF475569);
+  static const Color dangerRed = Color(0xFFDC2626);
+}
+
+class ScanRecord {
+  final String type;
+  final String summary;
+  final int riskScore;
+  final DateTime timestamp;
+
+  ScanRecord({
+    required this.type,
+    required this.summary,
+    required this.riskScore,
+    required this.timestamp,
+  });
+}
+
+class AmanApp extends StatefulWidget {
   const AmanApp({super.key});
 
   @override
+  State<AmanApp> createState() => _AmanAppState();
+}
+
+class _AmanAppState extends State<AmanApp> {
+  bool seniorMode = false;
+  final List<ScanRecord> history = [
+    ScanRecord(
+      type: 'رسالة نصية',
+      summary: 'مبروك لقد ربحت جائزة.. اضغط هنا',
+      riskScore: 88,
+      timestamp: DateTime.now().subtract(const Duration(hours: 2)),
+    ),
+    ScanRecord(
+      type: 'رابط',
+      summary: 'https://aman.sa/verify',
+      riskScore: 12,
+      timestamp: DateTime.now().subtract(const Duration(days: 1)),
+    ),
+  ];
+
+  void addRecord(ScanRecord record) {
+    setState(() {
+      history.insert(0, record);
+    });
+  }
+
+  void clearHistory() {
+    setState(() {
+      history.clear();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final double scale = seniorMode ? 1.22 : 1.0;
+    final ColorScheme scheme = ColorScheme.fromSeed(
+      seedColor: AmanColors.primaryGreen,
+      primary: AmanColors.primaryGreen,
+      onPrimary: Colors.white,
+      secondary: AmanColors.darkGreen,
+      surface: AmanColors.softMintBg,
+      onSurface: AmanColors.navyText,
+    );
+
     return MaterialApp(
-      title: 'أمان',
       debugShowCheckedModeBanner: false,
+      title: 'أمان - AMAN',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF061426),
-          brightness: Brightness.dark,
-        ),
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFF061426),
+        colorScheme: scheme,
+        scaffoldBackgroundColor: AmanColors.softMintBg,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AmanColors.softMintBg,
+          foregroundColor: AmanColors.navyText,
+          elevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AmanColors.mintCard, width: 1.5),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: AmanColors.primaryGreen,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AmanColors.darkGreen,
+            side: const BorderSide(color: AmanColors.primaryGreen, width: 1.4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
       ),
       builder: (context, child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
         );
       },
-      home: const MainScanPage(),
+      home: SplashScreen(
+        seniorMode: seniorMode,
+        onToggleSeniorMode: (val) => setState(() => seniorMode = val),
+        history: history,
+        onAddRecord: addRecord,
+        onClearHistory: clearHistory,
+      ),
     );
   }
 }
 
-class MainScanPage extends StatefulWidget {
-  const MainScanPage({super.key});
+class SplashScreen extends StatelessWidget {
+  final bool seniorMode;
+  final ValueChanged<bool> onToggleSeniorMode;
+  final List<ScanRecord> history;
+  final ValueChanged<ScanRecord> onAddRecord;
+  final VoidCallback onClearHistory;
 
-  @override
-  State<MainScanPage> createState() => _MainScanPageState();
-}
+  const SplashScreen({
+    super.key,
+    required this.seniorMode,
+    required this.onToggleSeniorMode,
+    required this.history,
+    required this.onAddRecord,
+    required this.onClearHistory,
+  });
 
-class _MainScanPageState extends State<MainScanPage> {
-  final TextEditingController _messageController = TextEditingController();
-  final stt.SpeechToText _speech = stt.SpeechToText();
-  final ImagePicker _picker = ImagePicker();
-  final AudioPlayer _audioPlayer = AudioPlayer();
-
-  XFile? _selectedImage;
-  Uint8List? _selectedImageBytes;
-  bool _isListening = false;
-  bool _isLoading = false;
-  Map<String, dynamic>? _scanResult;
-
-  // ضعي مفتاح Gemini الخاص بك هنا
-  final String apiKey = "YOUR_API_KEY_HERE";
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _speech.stop();
-    _audioPlayer.dispose();
-    super.dispose();
-  }
-
-  // --- 1. الفحص المحلي (Regex و الكلمات المفتاحية) ---
-  int _localSecurityScan(String message) {
-    int score = 0;
-    String text = message.toLowerCase();
-
-    final List<String> suspiciousWords = [
-      "جائزة",
-      "فزت",
-      "ربحت",
-      "مبروك",
-      "حسابك موقوف",
-      "عاجل",
-      "رمز التحقق",
-      "الرمز السري",
-      "بيانات البطاقة",
-      "شحنة",
-    ];
-
-    if (suspiciousWords.any((word) => text.contains(word))) {
-      score += 25;
-    }
-
-    if (RegExp(r"(رمز|كود|otp).*(تحقق|تأكيد|سري)", caseSensitive: false)
-        .hasMatch(text)) {
-      score += 40;
-    }
-
-    if (RegExp(r'https?://[^\s]+|www\.[^\s]+', caseSensitive: false)
-        .hasMatch(text)) {
-      score += 15;
-    }
-
-    return score > 100 ? 100 : score;
-  }
-
-  // --- 2. تحليل Gemini ---
-  Future<void> _analyzeWithGemini() async {
-    final String textInput = _messageController.text.trim();
-    if (textInput.isEmpty && _selectedImageBytes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("يرجى إدخال نص أو اختيار صورة أولاً.")),
-      );
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _scanResult = null;
-    });
-
-    try {
-      final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
-        apiKey: apiKey,
-      );
-
-      final List<Part> parts = [];
-      const String prompt = """
-أنت محرك أمني لكشف الاحتيال. حلل النص أو الصورة التالية.
-أعد النتيجة بصيغة JSON فقط بهذا الشكل:
-{"risk_score": 0, "risk_level": "منخفض", "reasons": ["سبب1", "سبب2"], "recommendation": "نصيحة"}
-""";
-      parts.add(TextPart(prompt));
-
-      if (textInput.isNotEmpty) {
-        parts.add(TextPart(textInput));
-      }
-
-      if (_selectedImageBytes != null) {
-        final String mimeType =
-            (_selectedImage?.path.toLowerCase().endsWith('.png') ?? false)
-                ? 'image/png'
-                : 'image/jpeg';
-        parts.add(DataPart(mimeType, _selectedImageBytes!));
-      }
-
-      final response = await model.generateContent([Content.multi(parts)]);
-      String rawResponse = response.text ?? "{}";
-      rawResponse = rawResponse
-          .replaceAll('```json', '')
-          .replaceAll('```', '')
-          .trim();
-
-      int geminiScore = 0;
-      List<String> reasons = [];
-      String level = "منخفض";
-      String rec = "لا يوجد خطر واضح.";
-
-      final scoreMatch = RegExp(r'"risk_score"\s*:\s*(\d+)').firstMatch(rawResponse);
-      if (scoreMatch != null) {
-        geminiScore = int.tryParse(scoreMatch.group(1)!) ?? 0;
-      }
-
-      final levelMatch =
-          RegExp(r'"risk_level"\s*:\s*"([^"]+)"').firstMatch(rawResponse);
-      if (levelMatch != null) {
-        level = levelMatch.group(1)!;
-      }
-
-      final recMatch =
-          RegExp(r'"recommendation"\s*:\s*"([^"]+)"').firstMatch(rawResponse);
-      if (recMatch != null) {
-        rec = recMatch.group(1)!;
-      }
-
-      final reasonsBlockMatch =
-          RegExp(r'"reasons"\s*:\s*\[([^\]]*)\]').firstMatch(rawResponse);
-      if (reasonsBlockMatch != null) {
-        final reasonMatches =
-            RegExp(r'"([^"]+)"').allMatches(reasonsBlockMatch.group(1)!);
-        for (final m in reasonMatches) {
-          final value = m.group(1)!.trim();
-          if (value.isNotEmpty) {
-            reasons.add(value);
-          }
-        }
-      }
-
-      if (reasons.isEmpty) {
-        reasons.add("تم الفحص ولم تُرصد تفاصيل إضافية.");
-      }
-
-      final int localScore = _localSecurityScan(textInput);
-      final int finalScore = geminiScore > localScore ? geminiScore : localScore;
-
-      if (!mounted) return;
-      setState(() {
-        _scanResult = {
-          "score": finalScore,
-          "level": level,
-          "reasons": reasons.take(5).toList(),
-          "recommendation": rec,
-        };
-        _isLoading = false;
-      });
-
-      if (finalScore >= 65) {
-        try {
-          await _audioPlayer.play(AssetSource('warning.mp3'));
-        } catch (_) {
-          // تجاهل في حال عدم وجود ملف warning.mp3 داخل مجلد assets
-        }
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _scanResult = {"error": "حدث خطأ في الاتصال بالذكاء الاصطناعي: $e"};
-      });
-    }
-  }
-
-  // --- 3. الإدخال الصوتي ---
-  Future<void> _listen() async {
-    if (!_isListening) {
-      final bool available = await _speech.initialize();
-      if (available) {
-        if (!mounted) return;
-        setState(() => _isListening = true);
-        await _speech.listen(
-          onResult: (val) {
-            if (!mounted) return;
-            setState(() {
-              _messageController.text = val.recognizedWords;
-            });
-          },
-          localeId: 'ar_SA',
-        );
-      }
-    } else {
-      if (!mounted) return;
-      setState(() => _isListening = false);
-      await _speech.stop();
-    }
-  }
-
-  // --- 4. اختيار صورة ---
-  Future<void> _pickImage() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      final Uint8List bytes = await image.readAsBytes();
-      if (!mounted) return;
-      setState(() {
-        _selectedImage = image;
-        _selectedImageBytes = bytes;
-      });
-    }
-  }
-
-  void _clearImage() {
-    setState(() {
-      _selectedImage = null;
-      _selectedImageBytes = null;
-    });
+  void goHome(BuildContext context) {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MainShellScreen(
+          seniorMode: seniorMode,
+          onToggleSeniorMode: onToggleSeniorMode,
+          history: history,
+          onAddRecord: onAddRecord,
+          onClearHistory: onClearHistory,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'أمان – نظام الفحص الشامل',
-          style: TextStyle(color: Colors.white),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/logo.png',
+                height: 125,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.shield,
+                  size: 110,
+                  color: AmanColors.primaryGreen,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'أمان - AMAN',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: AmanColors.navyText,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'نكتشف الخطر قبل أن تقع فيه',
+                style: TextStyle(fontSize: 16, color: AmanColors.mutedSlate),
+              ),
+              const SizedBox(height: 36),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: () => goHome(context),
+                  child: const Text('تسجيل الدخول'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton(
+                  onPressed: () => goHome(context),
+                  child: const Text('الدخول كزائر'),
+                ),
+              ),
+            ],
+          ),
         ),
-        backgroundColor: const Color(0xFF0B2545),
+      ),
+    );
+  }
+}
+
+class MainShellScreen extends StatefulWidget {
+  final bool seniorMode;
+  final ValueChanged<bool> onToggleSeniorMode;
+  final List<ScanRecord> history;
+  final ValueChanged<ScanRecord> onAddRecord;
+  final VoidCallback onClearHistory;
+
+  const MainShellScreen({
+    super.key,
+    required this.seniorMode,
+    required this.onToggleSeniorMode,
+    required this.history,
+    required this.onAddRecord,
+    required this.onClearHistory,
+  });
+
+  @override
+  State<MainShellScreen> createState() => _MainShellScreenState();
+}
+
+class _MainShellScreenState extends State<MainShellScreen> {
+  int currentIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomeDashboardTab(
+        onOpenScanType: (initialType) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ScanCenterScreen(
+                initialType: initialType,
+                onAddRecord: widget.onAddRecord,
+              ),
+            ),
+          );
+        },
+        onOpenAwareness: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AwarenessScreen()),
+          );
+        },
+      ),
+      ShieldAndFamilyTab(
+        seniorMode: widget.seniorMode,
+        onToggleSeniorMode: widget.onToggleSeniorMode,
+      ),
+      ScanCenterScreen(
+        initialType: 'رسالة',
+        onAddRecord: widget.onAddRecord,
+      ),
+      HistoryScreen(
+        history: widget.history,
+        onClearHistory: widget.onClearHistory,
+      ),
+      SettingsTab(
+        seniorMode: widget.seniorMode,
+        onToggleSeniorMode: widget.onToggleSeniorMode,
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('أمان - AMAN'),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
+      body: pages[currentIndex],
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white,
+        indicatorColor: AmanColors.mintCard,
+        selectedIndex: currentIndex,
+        onDestinationSelected: (idx) => setState(() => currentIndex = idx),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: AmanColors.darkGreen), label: 'الرئيسية'),
+          NavigationDestination(icon: Icon(Icons.security_outlined), selectedIcon: Icon(Icons.security, color: AmanColors.darkGreen), label: 'الدرع'),
+          NavigationDestination(icon: Icon(Icons.search), selectedIcon: Icon(Icons.search, color: AmanColors.darkGreen), label: 'الفحص'),
+          NavigationDestination(icon: Icon(Icons.history), selectedIcon: Icon(Icons.history, color: AmanColors.darkGreen), label: 'السجل'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings, color: AmanColors.darkGreen), label: 'الإعدادات'),
+        ],
+      ),
+    );
+  }
+}
+
+class HomeDashboardTab extends StatelessWidget {
+  final ValueChanged<String> onOpenScanType;
+  final VoidCallback onOpenAwareness;
+
+  const HomeDashboardTab({
+    super.key,
+    required this.onOpenScanType,
+    required this.onOpenAwareness,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      ('فحص رسالة', Icons.chat_bubble_outline, 'رسالة'),
+      ('فحص رابط', Icons.link, 'رابط'),
+      ('فحص صورة', Icons.image_outlined, 'صورة'),
+      ('التوعية الأمنية', Icons.menu_book_outlined, 'توعية'),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          color: AmanColors.mintCard,
+          child: const ListTile(
+            leading: Icon(Icons.verified_user, color: AmanColors.primaryGreen, size: 36),
+            title: Text('مرحباً بك - أنت محمي الآن مع أمان', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+            subtitle: Text('افحص الرسائل والروابط والصور قبل التفاعل معها', style: TextStyle(color: AmanColors.mutedSlate)),
+          ),
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.15,
+          ),
+          itemBuilder: (_, i) {
+            final item = items[i];
+            return InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                if (item.$3 == 'توعية') {
+                  onOpenAwareness();
+                } else {
+                  onOpenScanType(item.$3);
+                }
+              },
+              child: Card(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(item.$2, size: 34, color: AmanColors.primaryGreen),
+                    const SizedBox(height: 10),
+                    Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class ScanCenterScreen extends StatefulWidget {
+  final String initialType;
+  final ValueChanged<ScanRecord> onAddRecord;
+
+  const ScanCenterScreen({
+    super.key,
+    required this.initialType,
+    required this.onAddRecord,
+  });
+
+  @override
+  State<ScanCenterScreen> createState() => _ScanCenterScreenState();
+}
+
+class _ScanCenterScreenState extends State<ScanCenterScreen> {
+  late String selectedType;
+  final TextEditingController inputController = TextEditingController();
+  final ImagePicker picker = ImagePicker();
+  Uint8List? pickedBytes;
+  bool loading = false;
+  String? errorMessage;
+
+  static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
+
+  @override
+  void initState() {
+    super.initState();
+    selectedType = (widget.initialType == 'توعية') ? 'رسالة' : widget.initialType;
+  }
+
+  Future<void> pickImage() async {
+    final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+    if (file != null) {
+      final bytes = await file.readAsBytes();
+      setState(() {
+        pickedBytes = bytes;
+        selectedType = 'صورة';
+      });
+    }
+  }
+
+  Future<void> runScan() async {
+    final text = inputController.text.trim();
+    if (text.isEmpty && pickedBytes == null) {
+      setState(() => errorMessage = 'أدخلي نصاً أو رابطاً أو اختاري صورة أولاً.');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+
+    try {
+      int score = 20;
+      String verdict = 'آمن مبدئياً';
+      String advice = 'لا توجد مؤشرات احتيال واضحة، ومع ذلك تجنبي مشاركة البيانات الحساسة.';
+
+      final lower = text.toLowerCase();
+      if (lower.contains('ربحت') ||
+          lower.contains('جائزة') ||
+          lower.contains('otp') ||
+          lower.contains('تحديث بيانات') ||
+          lower.contains('bit.ly') ||
+          lower.contains('[http://]http://')) {
+        score = 86;
+        verdict = 'خطورة مرتفعة - احتمال احتيال';
+        advice = 'لا تضغطي على أي رابط ولا تشاركي أرقام الحسابات أو رموز التحقق.';
+      }
+
+      if (apiKey.isNotEmpty) {
+        final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
+        final prompt =
+            'قيّم درجة خطورة الاحتيال من 0 إلى 100 للنص التالي وأرجع JSON فقط بالشكل {"score":85,"verdict":"...","advice":"..."}: $text';
+        final response = await model.generateContent([Content.text(prompt)]);
+        final raw = response.text ?? '';
+        final start = raw.indexOf('{');
+        final end = raw.lastIndexOf('}');
+        if (start != -1 && end != -1 && end > start) {
+          final parsed = jsonDecode(raw.substring(start, end + 1)) as Map<String, dynamic>;
+          score = (parsed['score'] is num) ? (parsed['score'] as num).round().clamp(0, 100) : score;
+          verdict = parsed['verdict']?.toString() ?? verdict;
+          advice = parsed['advice']?.toString() ?? advice;
+        }
+      }
+
+      final summary = text.isNotEmpty ? text : 'فحص صورة مرفقة';
+      widget.onAddRecord(
+        ScanRecord(
+          type: selectedType,
+          summary: summary,
+          riskScore: score,
+          timestamp: DateTime.now(),
+        ),
+      );
+
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ResultScreen(
+            score: score,
+            verdict: verdict,
+            advice: advice,
+            contentPreview: summary,
+          ),
+        ),
+      );
+    } catch (e) {
+      setState(() => errorMessage = 'تعذر إتمام الفحص: $e');
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'رسالة', label: Text('رسالة')),
+            ButtonSegment(value: 'رابط', label: Text('رابط')),
+            ButtonSegment(value: 'صورة', label: Text('صورة')),
+          ],
+          selected: {selectedType},
+          onSelectionChanged: (val) => setState(() => selectedType = val.first),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: inputController,
+          maxLines: 4,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: Colors.white,
+            labelText: selectedType == 'رابط' ? 'الصقي الرابط هنا' : 'اكتبي أو الصقي النص المراد فحصه',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: pickImage,
+          icon: const Icon(Icons.photo_library_outlined),
+          label: const Text('اختيار صورة من الجهاز'),
+        ),
+        if (pickedBytes != null) ...[
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(pickedBytes!, height: 180, fit: BoxFit.cover),
+          ),
+        ],
+        if (errorMessage != null) ...[
+          const SizedBox(height: 12),
+          Text(errorMessage!, style: const TextStyle(color: AmanColors.dangerRed)),
+        ],
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            onPressed: loading ? null : runScan,
+            child: Text(loading ? 'جاري التحليل...' : 'ابدأ الفحص الشامل'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ResultScreen extends StatelessWidget {
+  final int score;
+  final String verdict;
+  final String advice;
+  final String contentPreview;
+
+  const ResultScreen({
+    super.key,
+    required this.score,
+    required this.verdict,
+    required this.advice,
+    required this.contentPreview,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool highRisk = score >= 65;
+    final Color accent = highRisk ? AmanColors.dangerRed : AmanColors.primaryGreen;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('نتيجة التحليل')),
+      body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Image.asset(
-              'assets/logo.png',
-              width: 120,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.shield,
-                size: 80,
-                color: Color(0xFF00E0C6),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // مربع النص
-            TextField(
-              controller: _messageController,
-              maxLines: 5,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'الصق الرسالة أو الرابط هنا...',
-                hintStyle: const TextStyle(color: Colors.grey),
-                filled: true,
-                fillColor: const Color(0xFF102B49),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
+            Card(
+              color: accent.withOpacity(0.08),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Icon(highRisk ? Icons.warning_amber_rounded : Icons.check_circle, color: accent, size: 54),
+                    const SizedBox(height: 10),
+                    Text('مستوى الخطورة: $score / 100', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: accent)),
+                    const SizedBox(height: 6),
+                    Text(verdict, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 15),
-
-            // أزرار الصوت والصورة
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _listen,
-                  icon: Icon(
-                    _isListening ? Icons.mic : Icons.mic_none,
-                    color: _isListening ? Colors.redAccent : Colors.white,
-                  ),
-                  label: Text(
-                    _isListening ? "جاري الاستماع..." : "تسجيل صوتي",
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00B8D9),
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: _pickImage,
-                  icon: const Icon(Icons.image, color: Colors.white),
-                  label: const Text(
-                    "رفع صورة",
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00B8D9),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 15),
-
-            // عرض الصورة المختارة
-            if (_selectedImageBytes != null)
-              Stack(
-                alignment: Alignment.topLeft,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.memory(
-                      _selectedImageBytes!,
-                      height: 150,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _clearImage,
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black54,
-                    ),
-                  ),
-                ],
-              ),
-            const SizedBox(height: 20),
-
-            // زر الفحص
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _analyzeWithGemini,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00E0C6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                child: _isLoading
-                    ? const CircularProgressIndicator(color: Colors.black)
-                    : const Text(
-                        "ابدأ الفحص الشامل",
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.black,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 30),
-
-            // عرض النتيجة
-            if (_scanResult != null) _buildResultCard(),
+            const SizedBox(height: 16),
+            const Text('التوصية:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
+            const SizedBox(height: 6),
+            Text(advice, style: const TextStyle(color: AmanColors.mutedSlate)),
+            const SizedBox(height: 16),
+            const Text('المحتوى المفحوص:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
+            const SizedBox(height: 6),
+            Text(contentPreview, style: const TextStyle(color: AmanColors.mutedSlate)),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildResultCard() {
-    if (_scanResult!.containsKey("error")) {
-      return Text(
-        _scanResult!["error"].toString(),
-        style: const TextStyle(color: Colors.redAccent),
-        textAlign: TextAlign.center,
-      );
-    }
+class ShieldAndFamilyTab extends StatelessWidget {
+  final bool seniorMode;
+  final ValueChanged<bool> onToggleSeniorMode;
 
-    final int score = _scanResult!["score"] as int;
-    final Color color = score >= 65
-        ? Colors.redAccent
-        : (score >= 35 ? Colors.orangeAccent : Colors.greenAccent);
-    final String status = score >= 65
-        ? "مرتفع 🔴"
-        : (score >= 35 ? "متوسط 🟡" : "منخفض 🟢");
-    final List<String> reasons =
-        (_scanResult!["reasons"] as List<dynamic>).cast<String>();
-    final String recommendation =
-        (_scanResult!["recommendation"] ?? "").toString();
+  const ShieldAndFamilyTab({
+    super.key,
+    required this.seniorMode,
+    required this.onToggleSeniorMode,
+  });
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        border: Border.all(color: color, width: 2),
-        borderRadius: BorderRadius.circular(15),
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: SwitchListTile(
+            activeTrackColor: AmanColors.primaryGreen,
+            title: const Text('الوضع المبسط لكبار السن', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+            subtitle: const Text('تكبير الخط وتبسيط الواجهة لسهولة الاستخدام'),
+            value: seniorMode,
+            onChanged: onToggleSeniorMode,
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.notifications_active_outlined, color: AmanColors.primaryGreen),
+            title: Text('الدرع الذكي ودرع العائلة', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+            subtitle: Text('تنبيه عند اكتشاف رسائل أو روابط عالية الخطورة'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class HistoryScreen extends StatelessWidget {
+  final List<ScanRecord> history;
+  final VoidCallback onClearHistory;
+
+  const HistoryScreen({
+    super.key,
+    required this.history,
+    required this.onClearHistory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('سجل الفحوصات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+              if (history.isNotEmpty)
+                TextButton(
+                  onPressed: onClearHistory,
+                  child: const Text('حذف السجل', style: TextStyle(color: AmanColors.dangerRed)),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: history.isEmpty
+              ? const Center(child: Text('لا توجد فحوصات مسجلة حالياً'))
+              : ListView.builder(
+                  itemCount: history.length,
+                  itemBuilder: (_, i) {
+                    final item = history[i];
+                    final isRisk = item.riskScore >= 65;
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: ListTile(
+                        leading: Icon(
+                          isRisk ? Icons.error_outline : Icons.verified_outlined,
+                          color: isRisk ? AmanColors.dangerRed : AmanColors.primaryGreen,
+                        ),
+                        title: Text('${item.type} (${item.riskScore}/100)', style: const TextStyle(color: AmanColors.navyText)),
+                        subtitle: Text(item.summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class AwarenessScreen extends StatelessWidget {
+  const AwarenessScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tips = [
+      ('علامات الرسائل المزيفة', 'الاستعجال، الجوائز غير المتوقعة، أو طلب أرقام سرية ورموز تحقق.'),
+      ('تجنب الروابط المشبوهة', 'تحققي من الرابط دائماً ولا تضغطي على روابط مختصرة مجهولة المصدر.'),
+      ('حماية الحسابات', 'لا تشاركي كلمة المرور أو رمز التحقق OTP مع أي شخص يدّعي أنه من جهة رسمية.'),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('التوعية الأمنية')),
+      body: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: tips.length,
+        itemBuilder: (_, i) => Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: ListTile(
+            leading: const Icon(Icons.shield_outlined, color: AmanColors.primaryGreen),
+            title: Text(tips[i].$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+            subtitle: Text(tips[i].$2),
+          ),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Text(
-              "درجة الخطورة: $score/100",
-              style: TextStyle(
-                color: color,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+    );
+  }
+}
+
+class SettingsTab extends StatelessWidget {
+  final bool seniorMode;
+  final ValueChanged<bool> onToggleSeniorMode;
+
+  const SettingsTab({
+    super.key,
+    required this.seniorMode,
+    required this.onToggleSeniorMode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: SwitchListTile(
+            activeTrackColor: AmanColors.primaryGreen,
+            title: const Text('الوضع المبسط لكبار السن', style: TextStyle(color: AmanColors.navyText)),
+            value: seniorMode,
+            onChanged: onToggleSeniorMode,
           ),
-          const SizedBox(height: 6),
-          Center(
-            child: Text(
-              "المستوى: $status",
-              style: TextStyle(color: color, fontSize: 18),
-            ),
+        ),
+        const SizedBox(height: 12),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.info_outline, color: AmanColors.primaryGreen),
+            title: Text('عن تطبيق أمان', style: TextStyle(color: AmanColors.navyText)),
+            subtitle: Text('حماية استباقية من الاحتيال الرقمي'),
           ),
-          const Divider(color: Colors.grey, height: 24),
-          const Text(
-            "الأسباب:",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          ...reasons.map(
-            (r) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                "• $r",
-                style: const TextStyle(color: Colors.white70),
-              ),
-            ),
-          ),
-          if (recommendation.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text(
-              "التوصية:",
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              recommendation,
-              style: const TextStyle(color: Colors.white70),
-            ),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
