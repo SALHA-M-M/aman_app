@@ -1,12 +1,12 @@
+ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:image_picker/image_picker.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'dart:io';
-import 'dart:typed_data';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const AmanApp());
 }
 
@@ -19,10 +19,19 @@ class AmanApp extends StatelessWidget {
       title: 'أمان',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF061426)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF061426),
+          brightness: Brightness.dark,
+        ),
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFF061426),
       ),
+      builder: (context, child) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const MainScanPage(),
     );
   }
@@ -42,34 +51,66 @@ class _MainScanPageState extends State<MainScanPage> {
   final AudioPlayer _audioPlayer = AudioPlayer();
 
   XFile? _selectedImage;
+  Uint8List? _selectedImageBytes;
   bool _isListening = false;
   bool _isLoading = false;
   Map<String, dynamic>? _scanResult;
 
   // ضعي مفتاح Gemini الخاص بك هنا
-  final String apiKey = "YOUR_API_KEY_HERE"; 
+  final String apiKey = "YOUR_API_KEY_HERE";
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _speech.stop();
+    _audioPlayer.dispose();
+    super.dispose();
+  }
 
   // --- 1. الفحص المحلي (Regex و الكلمات المفتاحية) ---
   int _localSecurityScan(String message) {
     int score = 0;
     String text = message.toLowerCase();
 
-    List<String> suspiciousWords = [
-      "جائزة", "فزت", "ربحت", "مبروك", "حسابك موقوف", "عاجل",
-      "رمز التحقق", "الرمز السري", "بيانات البطاقة", "شحنة"
+    final List<String> suspiciousWords = [
+      "جائزة",
+      "فزت",
+      "ربحت",
+      "مبروك",
+      "حسابك موقوف",
+      "عاجل",
+      "رمز التحقق",
+      "الرمز السري",
+      "بيانات البطاقة",
+      "شحنة",
     ];
 
-    if (suspiciousWords.any((word) => text.contains(word))) score += 25;
-    
-    if (RegExp(r"(رمز|كود|otp).*(تحقق|تأكيد|سري)", caseSensitive: false).hasMatch(text)) score += 40;
-    if (RegExp(r'https?://[^\s]+|www\.[^\s]+', caseSensitive: false).hasMatch(text)) score += 15;
+    if (suspiciousWords.any((word) => text.contains(word))) {
+      score += 25;
+    }
+
+    if (RegExp(r"(رمز|كود|otp).*(تحقق|تأكيد|سري)", caseSensitive: false)
+        .hasMatch(text)) {
+      score += 40;
+    }
+
+    if (RegExp(r'https?://[^\s]+|www\.[^\s]+', caseSensitive: false)
+        .hasMatch(text)) {
+      score += 15;
+    }
 
     return score > 100 ? 100 : score;
   }
 
   // --- 2. تحليل Gemini ---
   Future<void> _analyzeWithGemini() async {
-    if (_messageController.text.isEmpty && _selectedImage == null) return;
+    final String textInput = _messageController.text.trim();
+    if (textInput.isEmpty && _selectedImageBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("يرجى إدخال نص أو اختيار صورة أولاً.")),
+      );
+      return;
+    }
 
     setState(() {
       _isLoading = true;
@@ -77,76 +118,100 @@ class _MainScanPageState extends State<MainScanPage> {
     });
 
     try {
-      final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
-      
-      List<Part> parts = [];
-      String prompt = """
-        أنت محرك أمني لكشف الاحتيال. حلل النص أو الصورة التالية.
-        أعد النتيجة بصيغة JSON فقط:
-        {"risk_score": 0-100, "risk_level": "منخفض/متوسط/مرتفع", "reasons": ["سبب1", "سبب2"], "recommendation": "نصيحة"}
-      """;
+      final model = GenerativeModel(
+        model: 'gemini-1.5-flash',
+        apiKey: apiKey,
+      );
+
+      final List<Part> parts = [];
+      const String prompt = """
+أنت محرك أمني لكشف الاحتيال. حلل النص أو الصورة التالية.
+أعد النتيجة بصيغة JSON فقط بهذا الشكل:
+{"risk_score": 0, "risk_level": "منخفض", "reasons": ["سبب1", "سبب2"], "recommendation": "نصيحة"}
+""";
       parts.add(TextPart(prompt));
 
-      if (_messageController.text.isNotEmpty) {
-        parts.add(TextPart(_messageController.text));
+      if (textInput.isNotEmpty) {
+        parts.add(TextPart(textInput));
       }
 
-      if (_selectedImage != null) {
-        Uint8List imageBytes = await _selectedImage!.readAsBytes();
-        parts.add(DataPart('image/jpeg', imageBytes));
+      if (_selectedImageBytes != null) {
+        final String mimeType =
+            (_selectedImage?.path.toLowerCase().endsWith('.png') ?? false)
+                ? 'image/png'
+                : 'image/jpeg';
+        parts.add(DataPart(mimeType, _selectedImageBytes!));
       }
 
       final response = await model.generateContent([Content.multi(parts)]);
       String rawResponse = response.text ?? "{}";
-      
-      // تنظيف النص من Markdown
-      rawResponse = rawResponse.replaceAll('```json', '').replaceAll('```', '').trim();
+      rawResponse = rawResponse
+          .replaceAll('```json', '')
+          .replaceAll('```', '')
+          .trim();
 
-      // محاكاة قراءة JSON (بدون مكتبة خارجية لتبسيط الكود)
       int geminiScore = 0;
       List<String> reasons = [];
       String level = "منخفض";
       String rec = "لا يوجد خطر واضح.";
 
-      RegExp scoreRegex = RegExp(r'"risk_score":\s*(\d+)');
-      var match = scoreRegex.firstMatch(rawResponse);
-      if (match != null) geminiScore = int.parse(match.group(1)!);
+      final scoreMatch = RegExp(r'"risk_score"\s*:\s*(\d+)').firstMatch(rawResponse);
+      if (scoreMatch != null) {
+        geminiScore = int.tryParse(scoreMatch.group(1)!) ?? 0;
+      }
 
-      RegExp levelRegex = RegExp(r'"risk_level":\s*"([^"]+)"');
-      match = levelRegex.firstMatch(rawResponse);
-      if (match != null) level = match.group(1)!;
+      final levelMatch =
+          RegExp(r'"risk_level"\s*:\s*"([^"]+)"').firstMatch(rawResponse);
+      if (levelMatch != null) {
+        level = levelMatch.group(1)!;
+      }
 
-      RegExp reasonRegex = RegExp(r'"([^"]+)"');
-      var matches = reasonRegex.allMatches(rawResponse);
-      for (var m in matches) {
-        if (m.group(1)!.length > 5 && !m.group(1)!.contains("risk")) {
-          reasons.add(m.group(1)!);
+      final recMatch =
+          RegExp(r'"recommendation"\s*:\s*"([^"]+)"').firstMatch(rawResponse);
+      if (recMatch != null) {
+        rec = recMatch.group(1)!;
+      }
+
+      final reasonsBlockMatch =
+          RegExp(r'"reasons"\s*:\s*\[([^\]]*)\]').firstMatch(rawResponse);
+      if (reasonsBlockMatch != null) {
+        final reasonMatches =
+            RegExp(r'"([^"]+)"').allMatches(reasonsBlockMatch.group(1)!);
+        for (final m in reasonMatches) {
+          final value = m.group(1)!.trim();
+          if (value.isNotEmpty) {
+            reasons.add(value);
+          }
         }
       }
 
-      int localScore = _localSecurityScan(_messageController.text);
-      int finalScore = geminiScore > localScore ? geminiScore : localScore;
+      if (reasons.isEmpty) {
+        reasons.add("تم الفحص ولم تُرصد تفاصيل إضافية.");
+      }
 
+      final int localScore = _localSecurityScan(textInput);
+      final int finalScore = geminiScore > localScore ? geminiScore : localScore;
+
+      if (!mounted) return;
       setState(() {
         _scanResult = {
           "score": finalScore,
           "level": level,
           "reasons": reasons.take(5).toList(),
-          "recommendation": rec
+          "recommendation": rec,
         };
         _isLoading = false;
       });
 
-      // تشغيل الصوت إذا كانت الخطورة عالية
       if (finalScore >= 65) {
         try {
           await _audioPlayer.play(AssetSource('warning.mp3'));
-        } catch (e) {
-          print("لم يتم العثور على ملف الصوت");
+        } catch (_) {
+          // تجاهل في حال عدم وجود ملف warning.mp3 داخل مجلد assets
         }
       }
-
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _scanResult = {"error": "حدث خطأ في الاتصال بالذكاء الاصطناعي: $e"};
@@ -155,21 +220,26 @@ class _MainScanPageState extends State<MainScanPage> {
   }
 
   // --- 3. الإدخال الصوتي ---
-  void _listen() async {
+  Future<void> _listen() async {
     if (!_isListening) {
-      bool available = await _speech.initialize();
+      final bool available = await _speech.initialize();
       if (available) {
+        if (!mounted) return;
         setState(() => _isListening = true);
-        _speech.listen(
-          onResult: (val) => setState(() {
-            _messageController.text = val.recognizedWords;
-          }),
+        await _speech.listen(
+          onResult: (val) {
+            if (!mounted) return;
+            setState(() {
+              _messageController.text = val.recognizedWords;
+            });
+          },
           localeId: 'ar_SA',
         );
       }
     } else {
+      if (!mounted) return;
       setState(() => _isListening = false);
-      _speech.stop();
+      await _speech.stop();
     }
   }
 
@@ -177,17 +247,30 @@ class _MainScanPageState extends State<MainScanPage> {
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
+      final Uint8List bytes = await image.readAsBytes();
+      if (!mounted) return;
       setState(() {
         _selectedImage = image;
+        _selectedImageBytes = bytes;
       });
     }
+  }
+
+  void _clearImage() {
+    setState(() {
+      _selectedImage = null;
+      _selectedImageBytes = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('أمان – نظام الفحص الشامل', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'أمان – نظام الفحص الشامل',
+          style: TextStyle(color: Colors.white),
+        ),
         backgroundColor: const Color(0xFF0B2545),
         centerTitle: true,
       ),
@@ -195,7 +278,15 @@ class _MainScanPageState extends State<MainScanPage> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            Image.asset('assets/logo.png', width: 120),
+            Image.asset(
+              'assets/logo.png',
+              width: 120,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.shield,
+                size: 80,
+                color: Color(0xFF00E0C6),
+              ),
+            ),
             const SizedBox(height: 20),
 
             // مربع النص
@@ -208,7 +299,10 @@ class _MainScanPageState extends State<MainScanPage> {
                 hintStyle: const TextStyle(color: Colors.grey),
                 filled: true,
                 fillColor: const Color(0xFF102B49),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
             const SizedBox(height: 15),
@@ -219,28 +313,55 @@ class _MainScanPageState extends State<MainScanPage> {
               children: [
                 ElevatedButton.icon(
                   onPressed: _listen,
-                  icon: Icon(_isListening ? Icons.mic : Icons.mic_none, color: _isListening ? Colors.red : Colors.white),
-                  label: Text(_isListening ? "جاري الاستماع..." : "تسجيل صوتي", style: const TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B8D9)),
+                  icon: Icon(
+                    _isListening ? Icons.mic : Icons.mic_none,
+                    color: _isListening ? Colors.redAccent : Colors.white,
+                  ),
+                  label: Text(
+                    _isListening ? "جاري الاستماع..." : "تسجيل صوتي",
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00B8D9),
+                  ),
                 ),
                 ElevatedButton.icon(
                   onPressed: _pickImage,
                   icon: const Icon(Icons.image, color: Colors.white),
-                  label: const Text("رفع صورة", style: TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B8D9)),
+                  label: const Text(
+                    "رفع صورة",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00B8D9),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 15),
 
             // عرض الصورة المختارة
-            if (_selectedImage != null)
-              Container(
-                height: 150,
-                decoration: BoxDecoration(
-                  image: DecorationImage(image: FileImage(File(_selectedImage!.path)), fit: BoxFit.cover),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+            if (_selectedImageBytes != null)
+              Stack(
+                alignment: Alignment.topLeft,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      _selectedImageBytes!,
+                      height: 150,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _clearImage,
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                    ),
+                  ),
+                ],
               ),
             const SizedBox(height: 20),
 
@@ -252,11 +373,20 @@ class _MainScanPageState extends State<MainScanPage> {
                 onPressed: _isLoading ? null : _analyzeWithGemini,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF00E0C6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
                 ),
-                child: _isLoading 
-                  ? const CircularProgressIndicator(color: Colors.black)
-                  : const Text("ابدأ الفحص الشامل", style: TextStyle(fontSize: 18, color: Colors.black, fontWeight: FontWeight.bold)),
+                child: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.black)
+                    : const Text(
+                        "ابدأ الفحص الشامل",
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 30),
@@ -271,27 +401,80 @@ class _MainScanPageState extends State<MainScanPage> {
 
   Widget _buildResultCard() {
     if (_scanResult!.containsKey("error")) {
-      return Text(_scanResult!["error"], style: const TextStyle(color: Colors.red));
+      return Text(
+        _scanResult!["error"].toString(),
+        style: const TextStyle(color: Colors.redAccent),
+        textAlign: TextAlign.center,
+      );
     }
 
-    int score = _scanResult!["score"];
-    Color color = score >= 65 ? Colors.red : (score >= 35 ? Colors.orange : Colors.green);
-    String status = score >= 65 ? "مرتفع 🔴" : (score >= 35 ? "متوسط 🟡" : "منخفض 🟢");
+    final int score = _scanResult!["score"] as int;
+    final Color color = score >= 65
+        ? Colors.redAccent
+        : (score >= 35 ? Colors.orangeAccent : Colors.greenAccent);
+    final String status = score >= 65
+        ? "مرتفع 🔴"
+        : (score >= 35 ? "متوسط 🟡" : "منخفض 🟢");
+    final List<String> reasons =
+        (_scanResult!["reasons"] as List<dynamic>).cast<String>();
+    final String recommendation =
+        (_scanResult!["recommendation"] ?? "").toString();
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         border: Border.all(color: color, width: 2),
         borderRadius: BorderRadius.circular(15),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("درجة الخطورة: $score/100", style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.bold)),
-          Text("المستوى: $status", style: TextStyle(color: color, fontSize: 18)),
-          const Divider(color: Colors.grey),
-          const Text("الأسباب:", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ...(_scanResult!["reasons"] as List<String>).map((r) => Text("• $r", style: const TextStyle(color: Colors.white70))).toList(),
+          Center(
+            child: Text(
+              "درجة الخطورة: $score/100",
+              style: TextStyle(
+                color: color,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: Text(
+              "المستوى: $status",
+              style: TextStyle(color: color, fontSize: 18),
+            ),
+          ),
+          const Divider(color: Colors.grey, height: 24),
+          const Text(
+            "الأسباب:",
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          ...reasons.map(
+            (r) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                "• $r",
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+          ),
+          if (recommendation.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              "التوصية:",
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              recommendation,
+              style: const TextStyle(color: Colors.white70),
+            ),
+          ],
         ],
       ),
     );
