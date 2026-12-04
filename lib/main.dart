@@ -1,4 +1,4 @@
-import 'dart:convert';
+ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -42,6 +42,13 @@ class QuizQuestion {
     required this.isScam,
     required this.explanation,
   });
+}
+
+class ChatMessage {
+  final String text;
+  final bool isUser;
+
+  const ChatMessage({required this.text, required this.isUser});
 }
 
 class AmanApp extends StatefulWidget {
@@ -347,6 +354,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
+  void openSmartAssistant() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SmartAssistantScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -365,6 +379,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           );
         },
         onOpenFamilyShield: openFamilyShield,
+        onOpenSmartAssistant: openSmartAssistant,
         onOpenShareForScan: () {
           Navigator.push(
             context,
@@ -438,6 +453,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
       appBar: AppBar(
         title: const Text('أمان - AMAN'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'المساعد الذكي',
+            icon: const Icon(Icons.smart_toy_outlined, color: AmanColors.darkGreen),
+            onPressed: openSmartAssistant,
+          ),
+        ],
       ),
       body: pages[currentIndex],
       bottomNavigationBar: NavigationBar(
@@ -462,6 +484,7 @@ class HomeDashboardTab extends StatelessWidget {
   final VoidCallback onOpenAwareness;
   final VoidCallback onOpenQuiz;
   final VoidCallback onOpenFamilyShield;
+  final VoidCallback onOpenSmartAssistant;
   final VoidCallback onOpenShareForScan;
   final VoidCallback onOpenClosing;
 
@@ -471,6 +494,7 @@ class HomeDashboardTab extends StatelessWidget {
     required this.onOpenAwareness,
     required this.onOpenQuiz,
     required this.onOpenFamilyShield,
+    required this.onOpenSmartAssistant,
     required this.onOpenShareForScan,
     required this.onOpenClosing,
   });
@@ -497,7 +521,24 @@ class HomeDashboardTab extends StatelessWidget {
             subtitle: Text('افحص الرسائل والروابط والصور قبل التفاعل معها', style: TextStyle(color: AmanColors.mutedSlate)),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onOpenSmartAssistant,
+          child: Card(
+            color: Colors.white,
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AmanColors.mintCard,
+                child: const Icon(Icons.smart_toy_outlined, color: AmanColors.primaryGreen),
+              ),
+              title: const Text('المساعد الذكي (Gemini AI)', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+              subtitle: const Text('اسأل مستشارك الأمني عن أي رسالة أو اتصال مشبوه فوراً', style: TextStyle(color: AmanColors.mutedSlate)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AmanColors.darkGreen),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -549,6 +590,174 @@ class HomeDashboardTab extends StatelessWidget {
           label: const Text('عرض الشاشة الختامية لتطبيق أمان', style: TextStyle(color: AmanColors.darkGreen)),
         ),
       ],
+    );
+  }
+}
+
+class SmartAssistantScreen extends StatefulWidget {
+  const SmartAssistantScreen({super.key});
+
+  @override
+  State<SmartAssistantScreen> createState() => _SmartAssistantScreenState();
+}
+
+class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
+  final TextEditingController msgController = TextEditingController();
+  final List<ChatMessage> messages = [
+    const ChatMessage(
+      text: 'أهلاً بك! أنا مساعدك الأمني الذكي في أمان. اكتب سؤالك أو الصق أي موقف مشبوه وسأساعدك فوراً.',
+      isUser: false,
+    ),
+  ];
+  bool sending = false;
+
+  static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
+
+  final List<String> quickPrompts = const [
+    'وصلتني رسالة من البنك تطلب OTP',
+    'كيف أعرف أن الرابط مزيف؟',
+    'اتصل بي شخص يدّعي أنه من الدعم الفني',
+  ];
+
+  String localSecurityFallback(String question) {
+    final q = question.toLowerCase();
+    if (q.contains('otp') || q.contains('رمز') || q.contains('البنك')) {
+      return 'تنبيه مهم: البنوك والجهات الرسمية لا تطلب رمز التحقق (OTP) أو الرقم السري أبداً. تجاهل الرسالة ولا تشارك الرمز مع أي شخص.';
+    }
+    if (q.contains('رابط') || q.contains('مزيف') || q.contains('http')) {
+      return 'تأكد من اسم النطاق الرسمي للجهة، وتجنب الروابط المختصرة (مثل bit.ly) أو الروابط التي تطلب تحديث بياناتك بشكل عاجل.';
+    }
+    if (q.contains('اتصل') || q.contains('مكالمة') || q.contains('الدعم')) {
+      return 'أنهِ المكالمة فوراً إذا طلب المتصل بيانات بنكية أو تحميل تطبيق للتحكم عن بُعد، وتواصل أنت عبر الرقم الرسمي المعتمد للجهة.';
+    }
+    return 'نصيحة أمان: لا تتعجل في اتخاذ أي إجراء مالي أو مشاركة بياناتك الشخصية، ويمكنك فحص أي نص أو رابط في تبويب "الفحص" للتأكد منه.';
+  }
+
+  Future<void> sendMessage([String? preset]) async {
+    final text = (preset ?? msgController.text).trim();
+    if (text.isEmpty || sending) return;
+
+    setState(() {
+      messages.add(ChatMessage(text: text, isUser: true));
+      if (preset == null) msgController.clear();
+      sending = true;
+    });
+
+    String reply = localSecurityFallback(text);
+
+    try {
+      if (apiKey.isNotEmpty) {
+        final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
+        final prompt =
+            'أنت المساعد الأمني الذكي داخل تطبيق "أمان" لحماية المستخدمين وكبار السن من الاحتيال الرقمي. أجب باللغة العربية بأسلوب مبسط وواضح ومباشر في 3 أسطر كحد أقصى على السؤال التالي: $text';
+        final response = await model.generateContent([Content.text(prompt)]);
+        final aiText = response.text?.trim() ?? '';
+        if (aiText.isNotEmpty) {
+          reply = aiText;
+        }
+      }
+    } catch (_) {
+      // استخدام الرد الأمني المحلي في حال تعذر الاتصال
+    } finally {
+      if (mounted) {
+        setState(() {
+          messages.add(ChatMessage(text: reply, isUser: false));
+          sending = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('المساعد الذكي - أمان')),
+      body: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: quickPrompts.map((prompt) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: ActionChip(
+                    backgroundColor: AmanColors.mintCard,
+                    label: Text(prompt, style: const TextStyle(color: AmanColors.navyText)),
+                    onPressed: () => sendMessage(prompt),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: messages.length,
+              itemBuilder: (_, i) {
+                final m = messages[i];
+                return Align(
+                  alignment: m.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    decoration: BoxDecoration(
+                      color: m.isUser ? AmanColors.primaryGreen : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: m.isUser ? null : Border.all(color: AmanColors.mintCard, width: 1.5),
+                    ),
+                    child: Text(
+                      m.text,
+                      style: TextStyle(
+                        color: m.isUser ? Colors.white : AmanColors.navyText,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (sending)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('جاري التفكير...', style: TextStyle(color: AmanColors.mutedSlate)),
+            ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: msgController,
+                      onSubmitted: (_) => sendMessage(),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Colors.white,
+                        hintText: 'اكتب سؤالك للمساعد الذكي...',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 52,
+                    width: 52,
+                    child: FilledButton(
+                      onPressed: sending ? null : () => sendMessage(),
+                      style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+                      child: const Icon(Icons.send),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1115,7 +1324,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           lower.contains('otp') ||
           lower.contains('تحديث بيانات') ||
           lower.contains('bit.ly') ||
-          lower.contains('http://')) {
+          lower.contains('[http://]http://')) {
         score = 86;
         verdict = 'خطورة مرتفعة - احتمال احتيال';
         advice = 'لا تضغطي على أي رابط ولا تشاركي أرقام الحسابات أو رموز التحقق.';
