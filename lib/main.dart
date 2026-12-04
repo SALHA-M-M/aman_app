@@ -1,4 +1,4 @@
- import 'dart:convert';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -32,6 +32,18 @@ class ScanRecord {
   });
 }
 
+class QuizQuestion {
+  final String message;
+  final bool isScam;
+  final String explanation;
+
+  const QuizQuestion({
+    required this.message,
+    required this.isScam,
+    required this.explanation,
+  });
+}
+
 class AmanApp extends StatefulWidget {
   const AmanApp({super.key});
 
@@ -41,6 +53,10 @@ class AmanApp extends StatefulWidget {
 
 class _AmanAppState extends State<AmanApp> {
   bool seniorMode = false;
+  bool smartShieldEnabled = true;
+  bool familyAlertsEnabled = true;
+  final List<String> trustedContacts = ['0501234567 (الابن)'];
+
   final List<ScanRecord> history = [
     ScanRecord(
       type: 'رسالة نصية',
@@ -65,6 +81,18 @@ class _AmanAppState extends State<AmanApp> {
   void clearHistory() {
     setState(() {
       history.clear();
+    });
+  }
+
+  void addTrustedContact(String contact) {
+    setState(() {
+      trustedContacts.add(contact);
+    });
+  }
+
+  void removeTrustedContact(int index) {
+    setState(() {
+      trustedContacts.removeAt(index);
     });
   }
 
@@ -129,6 +157,13 @@ class _AmanAppState extends State<AmanApp> {
       home: SplashScreen(
         seniorMode: seniorMode,
         onToggleSeniorMode: (val) => setState(() => seniorMode = val),
+        smartShieldEnabled: smartShieldEnabled,
+        onToggleSmartShield: (val) => setState(() => smartShieldEnabled = val),
+        familyAlertsEnabled: familyAlertsEnabled,
+        onToggleFamilyAlerts: (val) => setState(() => familyAlertsEnabled = val),
+        trustedContacts: trustedContacts,
+        onAddContact: addTrustedContact,
+        onRemoveContact: removeTrustedContact,
         history: history,
         onAddRecord: addRecord,
         onClearHistory: clearHistory,
@@ -140,6 +175,13 @@ class _AmanAppState extends State<AmanApp> {
 class SplashScreen extends StatelessWidget {
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
+  final bool smartShieldEnabled;
+  final ValueChanged<bool> onToggleSmartShield;
+  final bool familyAlertsEnabled;
+  final ValueChanged<bool> onToggleFamilyAlerts;
+  final List<String> trustedContacts;
+  final ValueChanged<String> onAddContact;
+  final ValueChanged<int> onRemoveContact;
   final List<ScanRecord> history;
   final ValueChanged<ScanRecord> onAddRecord;
   final VoidCallback onClearHistory;
@@ -148,6 +190,13 @@ class SplashScreen extends StatelessWidget {
     super.key,
     required this.seniorMode,
     required this.onToggleSeniorMode,
+    required this.smartShieldEnabled,
+    required this.onToggleSmartShield,
+    required this.familyAlertsEnabled,
+    required this.onToggleFamilyAlerts,
+    required this.trustedContacts,
+    required this.onAddContact,
+    required this.onRemoveContact,
     required this.history,
     required this.onAddRecord,
     required this.onClearHistory,
@@ -160,6 +209,13 @@ class SplashScreen extends StatelessWidget {
         builder: (_) => MainShellScreen(
           seniorMode: seniorMode,
           onToggleSeniorMode: onToggleSeniorMode,
+          smartShieldEnabled: smartShieldEnabled,
+          onToggleSmartShield: onToggleSmartShield,
+          familyAlertsEnabled: familyAlertsEnabled,
+          onToggleFamilyAlerts: onToggleFamilyAlerts,
+          trustedContacts: trustedContacts,
+          onAddContact: onAddContact,
+          onRemoveContact: onRemoveContact,
           history: history,
           onAddRecord: onAddRecord,
           onClearHistory: onClearHistory,
@@ -229,6 +285,13 @@ class SplashScreen extends StatelessWidget {
 class MainShellScreen extends StatefulWidget {
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
+  final bool smartShieldEnabled;
+  final ValueChanged<bool> onToggleSmartShield;
+  final bool familyAlertsEnabled;
+  final ValueChanged<bool> onToggleFamilyAlerts;
+  final List<String> trustedContacts;
+  final ValueChanged<String> onAddContact;
+  final ValueChanged<int> onRemoveContact;
   final List<ScanRecord> history;
   final ValueChanged<ScanRecord> onAddRecord;
   final VoidCallback onClearHistory;
@@ -237,6 +300,13 @@ class MainShellScreen extends StatefulWidget {
     super.key,
     required this.seniorMode,
     required this.onToggleSeniorMode,
+    required this.smartShieldEnabled,
+    required this.onToggleSmartShield,
+    required this.familyAlertsEnabled,
+    required this.onToggleFamilyAlerts,
+    required this.trustedContacts,
+    required this.onAddContact,
+    required this.onRemoveContact,
     required this.history,
     required this.onAddRecord,
     required this.onClearHistory,
@@ -270,10 +340,46 @@ class _MainShellScreenState extends State<MainShellScreen> {
             MaterialPageRoute(builder: (_) => const AwarenessScreen()),
           );
         },
+        onOpenQuiz: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AwarenessQuizScreen()),
+          );
+        },
+        onOpenFamilyShield: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => FamilyShieldScreen(
+                alertsEnabled: widget.familyAlertsEnabled,
+                onToggleAlerts: widget.onToggleFamilyAlerts,
+                contacts: widget.trustedContacts,
+                onAddContact: widget.onAddContact,
+                onRemoveContact: widget.onRemoveContact,
+              ),
+            ),
+          );
+        },
       ),
-      ShieldAndFamilyTab(
-        seniorMode: widget.seniorMode,
-        onToggleSeniorMode: widget.onToggleSeniorMode,
+      SmartShieldTab(
+        smartShieldEnabled: widget.smartShieldEnabled,
+        onToggleSmartShield: widget.onToggleSmartShield,
+        familyAlertsEnabled: widget.familyAlertsEnabled,
+        onToggleFamilyAlerts: widget.onToggleFamilyAlerts,
+        onOpenFamilyShield: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => FamilyShieldScreen(
+                alertsEnabled: widget.familyAlertsEnabled,
+                onToggleAlerts: widget.onToggleFamilyAlerts,
+                contacts: widget.trustedContacts,
+                onAddContact: widget.onAddContact,
+                onRemoveContact: widget.onRemoveContact,
+              ),
+            ),
+          );
+        },
       ),
       ScanCenterScreen(
         initialType: 'رسالة',
@@ -286,6 +392,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
       SettingsTab(
         seniorMode: widget.seniorMode,
         onToggleSeniorMode: widget.onToggleSeniorMode,
+        onOpenFamilyShield: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => FamilyShieldScreen(
+                alertsEnabled: widget.familyAlertsEnabled,
+                onToggleAlerts: widget.onToggleFamilyAlerts,
+                contacts: widget.trustedContacts,
+                onAddContact: widget.onAddContact,
+                onRemoveContact: widget.onRemoveContact,
+              ),
+            ),
+          );
+        },
       ),
     ];
 
@@ -315,11 +435,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
 class HomeDashboardTab extends StatelessWidget {
   final ValueChanged<String> onOpenScanType;
   final VoidCallback onOpenAwareness;
+  final VoidCallback onOpenQuiz;
+  final VoidCallback onOpenFamilyShield;
 
   const HomeDashboardTab({
     super.key,
     required this.onOpenScanType,
     required this.onOpenAwareness,
+    required this.onOpenQuiz,
+    required this.onOpenFamilyShield,
   });
 
   @override
@@ -328,7 +452,9 @@ class HomeDashboardTab extends StatelessWidget {
       ('فحص رسالة', Icons.chat_bubble_outline, 'رسالة'),
       ('فحص رابط', Icons.link, 'رابط'),
       ('فحص صورة', Icons.image_outlined, 'صورة'),
+      ('درع العائلة', Icons.family_restroom, 'عائلة'),
       ('التوعية الأمنية', Icons.menu_book_outlined, 'توعية'),
+      ('اختبر وعيك', Icons.sports_esports_outlined, 'لعبة'),
     ];
 
     return ListView(
@@ -351,7 +477,7 @@ class HomeDashboardTab extends StatelessWidget {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.15,
+            childAspectRatio: 1.2,
           ),
           itemBuilder: (_, i) {
             final item = items[i];
@@ -360,6 +486,10 @@ class HomeDashboardTab extends StatelessWidget {
               onTap: () {
                 if (item.$3 == 'توعية') {
                   onOpenAwareness();
+                } else if (item.$3 == 'لعبة') {
+                  onOpenQuiz();
+                } else if (item.$3 == 'عائلة') {
+                  onOpenFamilyShield();
                 } else {
                   onOpenScanType(item.$3);
                 }
@@ -368,8 +498,8 @@ class HomeDashboardTab extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(item.$2, size: 34, color: AmanColors.primaryGreen),
-                    const SizedBox(height: 10),
+                    Icon(item.$2, size: 32, color: AmanColors.primaryGreen),
+                    const SizedBox(height: 8),
                     Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
                   ],
                 ),
@@ -378,6 +508,328 @@ class HomeDashboardTab extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+class SmartShieldTab extends StatelessWidget {
+  final bool smartShieldEnabled;
+  final ValueChanged<bool> onToggleSmartShield;
+  final bool familyAlertsEnabled;
+  final ValueChanged<bool> onToggleFamilyAlerts;
+  final VoidCallback onOpenFamilyShield;
+
+  const SmartShieldTab({
+    super.key,
+    required this.smartShieldEnabled,
+    required this.onToggleSmartShield,
+    required this.familyAlertsEnabled,
+    required this.onToggleFamilyAlerts,
+    required this.onOpenFamilyShield,
+  });
+
+  void showSampleAlert(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('مثال على إشعار الدرع الذكي', style: TextStyle(color: AmanColors.navyText)),
+        content: const Text('تم اكتشاف رسالة مشبوهة تحتوي على رابط غير موثوق. يُنصح بعدم الضغط عليه.'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('حسناً'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                const Icon(Icons.notifications_active, size: 44, color: AmanColors.primaryGreen),
+                const SizedBox(height: 8),
+                const Text('الدرع الذكي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                const SizedBox(height: 4),
+                const Text('تحليل الإشعارات والروابط المشبوهة تلقائياً', style: TextStyle(color: AmanColors.mutedSlate)),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  activeTrackColor: AmanColors.primaryGreen,
+                  title: const Text('تفعيل الدرع الذكي', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                  value: smartShieldEnabled,
+                  onChanged: onToggleSmartShield,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.android, color: AmanColors.primaryGreen),
+                title: Text('Android', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                subtitle: Text('قراءة الإشعارات بعد الإذن'),
+              ),
+              Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.phone_iphone, color: AmanColors.navyText),
+                title: Text('iPhone', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                subtitle: Text('مشاركة الرسائل للفحص السريع'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => showSampleAlert(context),
+          icon: const Icon(Icons.visibility_outlined),
+          label: const Text('معاينة مثال إشعار الدرع الذكي'),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: onOpenFamilyShield,
+          icon: const Icon(Icons.family_restroom),
+          label: const Text('إدارة درع العائلة'),
+        ),
+      ],
+    );
+  }
+}
+
+class FamilyShieldScreen extends StatefulWidget {
+  final bool alertsEnabled;
+  final ValueChanged<bool> onToggleAlerts;
+  final List<String> contacts;
+  final ValueChanged<String> onAddContact;
+  final ValueChanged<int> onRemoveContact;
+
+  const FamilyShieldScreen({
+    super.key,
+    required this.alertsEnabled,
+    required this.onToggleAlerts,
+    required this.contacts,
+    required this.onAddContact,
+    required this.onRemoveContact,
+  });
+
+  @override
+  State<FamilyShieldScreen> createState() => _FamilyShieldScreenState();
+}
+
+class _FamilyShieldScreenState extends State<FamilyShieldScreen> {
+  final TextEditingController contactController = TextEditingController();
+
+  void handleAdd() {
+    final val = contactController.text.trim();
+    if (val.isEmpty) return;
+    widget.onAddContact(val);
+    contactController.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('درع العائلة')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            color: AmanColors.mintCard,
+            child: const ListTile(
+              leading: Icon(Icons.shield, color: AmanColors.primaryGreen, size: 34),
+              title: Text('احمِ عائلتك من الاحتيال الرقمي', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+              subtitle: Text('إرسال تنبيه عند اكتشاف خطورة مرتفعة'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              activeTrackColor: AmanColors.primaryGreen,
+              title: const Text('تفعيل تنبيهات العائلة', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+              value: widget.alertsEnabled,
+              onChanged: widget.onToggleAlerts,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: contactController,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
+              labelText: 'أضيفي رقم موثوق أو اسم قريب',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: handleAdd,
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('+ إضافة رقم موثوق'),
+          ),
+          const SizedBox(height: 16),
+          const Text('الأرقام الموثوقة:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
+          const SizedBox(height: 8),
+          ...List.generate(widget.contacts.length, (i) {
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.phone_in_talk, color: AmanColors.primaryGreen),
+                title: Text(widget.contacts[i], style: const TextStyle(color: AmanColors.navyText)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: AmanColors.dangerRed),
+                  onPressed: () => widget.onRemoveContact(i),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class AwarenessQuizScreen extends StatefulWidget {
+  const AwarenessQuizScreen({super.key});
+
+  @override
+  State<AwarenessQuizScreen> createState() => _AwarenessQuizScreenState();
+}
+
+class _AwarenessQuizScreenState extends State<AwarenessQuizScreen> {
+  final List<QuizQuestion> questions = const [
+    QuizQuestion(
+      message: 'مرحباً، ربحت جائزة قيمة 10,000 ريال.. اضغط هنا الآن!',
+      isScam: true,
+      explanation: 'احتيالية لأنها تعتمد على إغراء الجوائز وطلب الضغط على رابط غير موثوق.',
+    ),
+    QuizQuestion(
+      message: 'تذكير بموعدك الصحي غداً الساعة 10:00 صباحاً عبر تطبيق صحتي الرسمي.',
+      isScam: false,
+      explanation: 'آمنة مبدئياً لأنها لا تطلب بيانات سرية أو روابط مشبوهة.',
+    ),
+    QuizQuestion(
+      message: 'تم إيقاف حسابك البنكي مؤقتاً، أدخل رمز التحقق OTP لتنشيطه فوراً.',
+      isScam: true,
+      explanation: 'احتيالية؛ البنوك والجهات الرسمية لا تطلب رمز التحقق OTP عبر رسائل الروابط.',
+    ),
+  ];
+
+  int index = 0;
+  int score = 0;
+  bool? answeredCorrectly;
+
+  void answer(bool choiceScam) {
+    if (answeredCorrectly != null) return;
+    final correct = (choiceScam == questions[index].isScam);
+    setState(() {
+      answeredCorrectly = correct;
+      if (correct) score++;
+    });
+  }
+
+  void nextQuestion() {
+    setState(() {
+      answeredCorrectly = null;
+      if (index + 1 < questions.length) {
+        index++;
+      } else {
+        index = 0;
+        score = 0;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = questions[index];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('اختبر وعيك')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('السؤال ${index + 1} من ${questions.length} | النقاط: $score',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.mutedSlate)),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    const Text('هل هذه الرسالة آمنة؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                    const SizedBox(height: 14),
+                    Text(q.message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: () => answer(true),
+                      style: FilledButton.styleFrom(backgroundColor: AmanColors.dangerRed),
+                      child: const Text('احتيالية'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: () => answer(false),
+                      child: const Text('آمنة'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (answeredCorrectly != null) ...[
+              const SizedBox(height: 20),
+              Card(
+                color: answeredCorrectly! ? AmanColors.mintCard : AmanColors.dangerRed.withOpacity(0.08),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        answeredCorrectly! ? 'إجابة صحيحة!' : 'إجابة غير موفقة',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: answeredCorrectly! ? AmanColors.darkGreen : AmanColors.dangerRed,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(q.explanation, style: const TextStyle(color: AmanColors.navyText)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton(
+                onPressed: nextQuestion,
+                child: Text(index + 1 < questions.length ? 'السؤال التالي' : 'إعادة اللعبة'),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -446,7 +898,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           lower.contains('otp') ||
           lower.contains('تحديث بيانات') ||
           lower.contains('bit.ly') ||
-          lower.contains('[http://]http://')) {
+          lower.contains('http://')) {
         score = 86;
         verdict = 'خطورة مرتفعة - احتمال احتيال';
         advice = 'لا تضغطي على أي رابط ولا تشاركي أرقام الحسابات أو رموز التحقق.';
@@ -610,43 +1062,6 @@ class ResultScreen extends StatelessWidget {
   }
 }
 
-class ShieldAndFamilyTab extends StatelessWidget {
-  final bool seniorMode;
-  final ValueChanged<bool> onToggleSeniorMode;
-
-  const ShieldAndFamilyTab({
-    super.key,
-    required this.seniorMode,
-    required this.onToggleSeniorMode,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: SwitchListTile(
-            activeTrackColor: AmanColors.primaryGreen,
-            title: const Text('الوضع المبسط لكبار السن', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-            subtitle: const Text('تكبير الخط وتبسيط الواجهة لسهولة الاستخدام'),
-            value: seniorMode,
-            onChanged: onToggleSeniorMode,
-          ),
-        ),
-        const SizedBox(height: 12),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.notifications_active_outlined, color: AmanColors.primaryGreen),
-            title: Text('الدرع الذكي ودرع العائلة', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-            subtitle: Text('تنبيه عند اكتشاف رسائل أو روابط عالية الخطورة'),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class HistoryScreen extends StatelessWidget {
   final List<ScanRecord> history;
   final VoidCallback onClearHistory;
@@ -734,11 +1149,13 @@ class AwarenessScreen extends StatelessWidget {
 class SettingsTab extends StatelessWidget {
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
+  final VoidCallback onOpenFamilyShield;
 
   const SettingsTab({
     super.key,
     required this.seniorMode,
     required this.onToggleSeniorMode,
+    required this.onOpenFamilyShield,
   });
 
   @override
@@ -752,6 +1169,15 @@ class SettingsTab extends StatelessWidget {
             title: const Text('الوضع المبسط لكبار السن', style: TextStyle(color: AmanColors.navyText)),
             value: seniorMode,
             onChanged: onToggleSeniorMode,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.family_restroom, color: AmanColors.primaryGreen),
+            title: const Text('درع العائلة وجهات الاتصال', style: TextStyle(color: AmanColors.navyText)),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onOpenFamilyShield,
           ),
         ),
         const SizedBox(height: 12),
