@@ -319,21 +319,39 @@ class MainShellScreen extends StatefulWidget {
 class _MainShellScreenState extends State<MainShellScreen> {
   int currentIndex = 0;
 
+  void openScanWithText(String initialType, {String? presetText}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ScanCenterScreen(
+          initialType: initialType,
+          initialText: presetText,
+          onAddRecord: widget.onAddRecord,
+        ),
+      ),
+    );
+  }
+
+  void openFamilyShield() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FamilyShieldScreen(
+          alertsEnabled: widget.familyAlertsEnabled,
+          onToggleAlerts: widget.onToggleFamilyAlerts,
+          contacts: widget.trustedContacts,
+          onAddContact: widget.onAddContact,
+          onRemoveContact: widget.onRemoveContact,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       HomeDashboardTab(
-        onOpenScanType: (initialType) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ScanCenterScreen(
-                initialType: initialType,
-                onAddRecord: widget.onAddRecord,
-              ),
-            ),
-          );
-        },
+        onOpenScanType: (initialType) => openScanWithText(initialType),
         onOpenAwareness: () {
           Navigator.push(
             context,
@@ -346,16 +364,26 @@ class _MainShellScreenState extends State<MainShellScreen> {
             MaterialPageRoute(builder: (_) => const AwarenessQuizScreen()),
           );
         },
-        onOpenFamilyShield: () {
+        onOpenFamilyShield: openFamilyShield,
+        onOpenShareForScan: () {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => FamilyShieldScreen(
-                alertsEnabled: widget.familyAlertsEnabled,
-                onToggleAlerts: widget.onToggleFamilyAlerts,
-                contacts: widget.trustedContacts,
-                onAddContact: widget.onAddContact,
-                onRemoveContact: widget.onRemoveContact,
+              builder: (_) => ShareForScanScreen(
+                onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
+              ),
+            ),
+          );
+        },
+        onOpenClosing: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ClosingScreen(
+                onBackToHome: () {
+                  Navigator.popUntil(context, (route) => route.isFirst);
+                  setState(() => currentIndex = 0);
+                },
               ),
             ),
           );
@@ -366,20 +394,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onToggleSmartShield: widget.onToggleSmartShield,
         familyAlertsEnabled: widget.familyAlertsEnabled,
         onToggleFamilyAlerts: widget.onToggleFamilyAlerts,
-        onOpenFamilyShield: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => FamilyShieldScreen(
-                alertsEnabled: widget.familyAlertsEnabled,
-                onToggleAlerts: widget.onToggleFamilyAlerts,
-                contacts: widget.trustedContacts,
-                onAddContact: widget.onAddContact,
-                onRemoveContact: widget.onRemoveContact,
-              ),
-            ),
-          );
-        },
+        onOpenFamilyShield: openFamilyShield,
       ),
       ScanCenterScreen(
         initialType: 'رسالة',
@@ -392,16 +407,26 @@ class _MainShellScreenState extends State<MainShellScreen> {
       SettingsTab(
         seniorMode: widget.seniorMode,
         onToggleSeniorMode: widget.onToggleSeniorMode,
-        onOpenFamilyShield: () {
+        onOpenFamilyShield: openFamilyShield,
+        onOpenShareForScan: () {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => FamilyShieldScreen(
-                alertsEnabled: widget.familyAlertsEnabled,
-                onToggleAlerts: widget.onToggleFamilyAlerts,
-                contacts: widget.trustedContacts,
-                onAddContact: widget.onAddContact,
-                onRemoveContact: widget.onRemoveContact,
+              builder: (_) => ShareForScanScreen(
+                onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
+              ),
+            ),
+          );
+        },
+        onOpenClosing: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ClosingScreen(
+                onBackToHome: () {
+                  Navigator.popUntil(context, (route) => route.isFirst);
+                  setState(() => currentIndex = 0);
+                },
               ),
             ),
           );
@@ -437,6 +462,8 @@ class HomeDashboardTab extends StatelessWidget {
   final VoidCallback onOpenAwareness;
   final VoidCallback onOpenQuiz;
   final VoidCallback onOpenFamilyShield;
+  final VoidCallback onOpenShareForScan;
+  final VoidCallback onOpenClosing;
 
   const HomeDashboardTab({
     super.key,
@@ -444,6 +471,8 @@ class HomeDashboardTab extends StatelessWidget {
     required this.onOpenAwareness,
     required this.onOpenQuiz,
     required this.onOpenFamilyShield,
+    required this.onOpenShareForScan,
+    required this.onOpenClosing,
   });
 
   @override
@@ -506,6 +535,18 @@ class HomeDashboardTab extends StatelessWidget {
               ),
             );
           },
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: onOpenShareForScan,
+          icon: const Icon(Icons.share_outlined),
+          label: const Text('مشاركة رسالة للفحص السريع'),
+        ),
+        const SizedBox(height: 10),
+        TextButton.icon(
+          onPressed: onOpenClosing,
+          icon: const Icon(Icons.shield_moon_outlined, color: AmanColors.darkGreen),
+          label: const Text('عرض الشاشة الختامية لتطبيق أمان', style: TextStyle(color: AmanColors.darkGreen)),
         ),
       ],
     );
@@ -675,6 +716,17 @@ class _FamilyShieldScreenState extends State<FamilyShieldScreen> {
             icon: const Icon(Icons.person_add_alt_1),
             label: const Text('+ إضافة رقم موثوق'),
           ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FamilyAlertPreviewScreen()),
+              );
+            },
+            icon: const Icon(Icons.mark_email_unread_outlined),
+            label: const Text('معاينة مثال تنبيه درع العائلة'),
+          ),
           const SizedBox(height: 16),
           const Text('الأرقام الموثوقة:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
           const SizedBox(height: 8),
@@ -692,6 +744,168 @@ class _FamilyShieldScreenState extends State<FamilyShieldScreen> {
             );
           }),
         ],
+      ),
+    );
+  }
+}
+
+class FamilyAlertPreviewScreen extends StatelessWidget {
+  const FamilyAlertPreviewScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('رسالة إلى جهة اتصال موثوقة')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              color: AmanColors.mintCard,
+              child: const Padding(
+                padding: EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.family_restroom, color: AmanColors.darkGreen),
+                        SizedBox(width: 8),
+                        Text('تنبيه أمان العائلي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
+                      ],
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'تم اكتشاف رسالة مشبوهة على جهاز أحد أفراد عائلتك. للمزيد من التفاصيل، يُرجى فتح التطبيق.',
+                      style: TextStyle(fontSize: 15, height: 1.5, color: AmanColors.navyText),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'هذه الرسالة توضيحية لمحاكاة شكل التنبيه المرسل لجهة الاتصال الموثوقة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AmanColors.mutedSlate),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ShareForScanScreen extends StatefulWidget {
+  final ValueChanged<String> onSendToScan;
+
+  const ShareForScanScreen({super.key, required this.onSendToScan});
+
+  @override
+  State<ShareForScanScreen> createState() => _ShareForScanScreenState();
+}
+
+class _ShareForScanScreenState extends State<ShareForScanScreen> {
+  final TextEditingController sharedController = TextEditingController(
+    text: 'تم حجز شحنتك، يرجى دفع الرسوم لتأكيد الطلب عبر الرابط: http://bit.ly/3iYr2',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('مشاركة الرسالة للفحص')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              color: AmanColors.mintCard,
+              child: const ListTile(
+                leading: Icon(Icons.share, color: AmanColors.primaryGreen, size: 32),
+                title: Text('انسخ الرسالة أو لقطة الشاشة وشاركها مع أمان لتحليلها', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                subtitle: Text('مناسبة لفحص الرسائل الواردة في تطبيقات المراسلة أو iPhone'),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: sharedController,
+              maxLines: 4,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                labelText: 'الرسالة المنسوخة للفحص',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: () {
+                  final text = sharedController.text.trim();
+                  if (text.isNotEmpty) {
+                    widget.onSendToScan(text);
+                  }
+                },
+                icon: const Icon(Icons.security_update_good),
+                label: const Text('إرسال إلى الفحص الآن'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ClosingScreen extends StatelessWidget {
+  final VoidCallback onBackToHome;
+
+  const ClosingScreen({super.key, required this.onBackToHome});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('أمان - AMAN')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/logo.png',
+                height: 120,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.shield,
+                  size: 105,
+                  color: AmanColors.primaryGreen,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'أمان - AMAN',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'نكتشف الخطر قبل أن تقع فيه',
+                style: TextStyle(fontSize: 17, color: AmanColors.mutedSlate),
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: onBackToHome,
+                  child: const Text('العودة إلى الصفحة الرئيسية'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -836,11 +1050,13 @@ class _AwarenessQuizScreenState extends State<AwarenessQuizScreen> {
 
 class ScanCenterScreen extends StatefulWidget {
   final String initialType;
+  final String? initialText;
   final ValueChanged<ScanRecord> onAddRecord;
 
   const ScanCenterScreen({
     super.key,
     required this.initialType,
+    this.initialText,
     required this.onAddRecord,
   });
 
@@ -850,7 +1066,7 @@ class ScanCenterScreen extends StatefulWidget {
 
 class _ScanCenterScreenState extends State<ScanCenterScreen> {
   late String selectedType;
-  final TextEditingController inputController = TextEditingController();
+  late final TextEditingController inputController;
   final ImagePicker picker = ImagePicker();
   Uint8List? pickedBytes;
   bool loading = false;
@@ -862,6 +1078,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
   void initState() {
     super.initState();
     selectedType = (widget.initialType == 'توعية') ? 'رسالة' : widget.initialType;
+    inputController = TextEditingController(text: widget.initialText ?? '');
   }
 
   Future<void> pickImage() async {
@@ -1150,12 +1367,16 @@ class SettingsTab extends StatelessWidget {
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
   final VoidCallback onOpenFamilyShield;
+  final VoidCallback onOpenShareForScan;
+  final VoidCallback onOpenClosing;
 
   const SettingsTab({
     super.key,
     required this.seniorMode,
     required this.onToggleSeniorMode,
     required this.onOpenFamilyShield,
+    required this.onOpenShareForScan,
+    required this.onOpenClosing,
   });
 
   @override
@@ -1181,11 +1402,22 @@ class SettingsTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.info_outline, color: AmanColors.primaryGreen),
-            title: Text('عن تطبيق أمان', style: TextStyle(color: AmanColors.navyText)),
-            subtitle: Text('حماية استباقية من الاحتيال الرقمي'),
+            leading: const Icon(Icons.share_outlined, color: AmanColors.primaryGreen),
+            title: const Text('مشاركة رسالة للفحص', style: TextStyle(color: AmanColors.navyText)),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onOpenShareForScan,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.info_outline, color: AmanColors.primaryGreen),
+            title: const Text('الشاشة الختامية وعن التطبيق', style: TextStyle(color: AmanColors.navyText)),
+            subtitle: const Text('أمان - نكتشف الخطر قبل أن تقع فيه'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onOpenClosing,
           ),
         ),
       ],
