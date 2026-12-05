@@ -1,4 +1,4 @@
- import 'dart:convert';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -51,6 +51,81 @@ class ChatMessage {
   const ChatMessage({required this.text, required this.isUser});
 }
 
+class AmanStrings {
+  final bool isArabic;
+
+  const AmanStrings(this.isArabic);
+
+  String get appTitle => isArabic ? 'أمان - AMAN' : 'AMAN - أمان';
+  String get tagline => isArabic
+      ? 'نكتشف الخطر قبل أن تقع فيه'
+      : 'We Detect the Threat Before You Fall For It';
+  String get login => isArabic ? 'تسجيل الدخول' : 'Sign In';
+  String get guest => isArabic ? 'الدخول كزائر' : 'Continue as Guest';
+  String get home => isArabic ? 'الرئيسية' : 'Home';
+  String get shield => isArabic ? 'الدرع' : 'Shield';
+  String get scan => isArabic ? 'الفحص' : 'Scan';
+  String get history => isArabic ? 'السجل' : 'History';
+  String get settings => isArabic ? 'الإعدادات' : 'Settings';
+  String get heroTitle => isArabic
+      ? 'مرحباً بك - أنت محمي الآن مع أمان'
+      : 'Welcome - You Are Protected with AMAN';
+  String get heroSubtitle => isArabic
+      ? 'افحص الرسائل والروابط والصور قبل التفاعل معها'
+      : 'Scan messages, links, and images before interacting';
+  String get assistantTitle =>
+      isArabic ? 'المساعد الذكي (Gemini AI)' : 'Smart Assistant (Gemini AI)';
+  String get assistantSubtitle => isArabic
+      ? 'اسأل مستشارك الأمني عن أي رسالة أو اتصال مشبوه فوراً'
+      : 'Ask your security advisor about suspicious messages or calls';
+  String get aboutTitle =>
+      isArabic ? 'نبذة تعريفية عن التطبيق' : 'About AMAN App';
+  String get aboutSubtitle => isArabic
+      ? 'تعرف على فكرة أمان وأهدافه في الحماية الرقمية'
+      : 'Learn about AMAN’s mission and digital protection';
+  String get seniorModeTitle =>
+      isArabic ? 'الوضع المبسط لكبار السن' : 'Senior Simple Mode';
+  String get seniorModeSubtitle => isArabic
+      ? 'تكبير الخط وتبسيط الواجهة لسهولة الاستخدام'
+      : 'Larger text and simplified layout for ease of use';
+  String get langToggleLabel => isArabic ? 'EN' : 'AR';
+}
+
+class AmanWatermarkBackground extends StatelessWidget {
+  final Widget child;
+
+  const AmanWatermarkBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Center(
+              child: Opacity(
+                opacity: 0.06,
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: 240,
+                  height: 240,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.shield,
+                    size: 210,
+                    color: AmanColors.primaryGreen,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 class AmanApp extends StatefulWidget {
   const AmanApp({super.key});
 
@@ -59,6 +134,7 @@ class AmanApp extends StatefulWidget {
 }
 
 class _AmanAppState extends State<AmanApp> {
+  bool isArabic = true;
   bool seniorMode = false;
   bool smartShieldEnabled = true;
   bool familyAlertsEnabled = true;
@@ -78,6 +154,10 @@ class _AmanAppState extends State<AmanApp> {
       timestamp: DateTime.now().subtract(const Duration(days: 1)),
     ),
   ];
+
+  void toggleLanguage() {
+    setState(() => isArabic = !isArabic);
+  }
 
   void addRecord(ScanRecord record) {
     setState(() {
@@ -117,7 +197,7 @@ class _AmanAppState extends State<AmanApp> {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'أمان - AMAN',
+      title: isArabic ? 'أمان - AMAN' : 'AMAN',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
@@ -128,7 +208,7 @@ class _AmanAppState extends State<AmanApp> {
           elevation: 0,
         ),
         cardTheme: CardThemeData(
-          color: Colors.white,
+          color: Colors.white.withOpacity(0.95),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -156,12 +236,14 @@ class _AmanAppState extends State<AmanApp> {
             textScaler: TextScaler.linear(scale),
           ),
           child: Directionality(
-            textDirection: TextDirection.rtl,
+            textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
             child: child!,
           ),
         );
       },
       home: SplashScreen(
+        isArabic: isArabic,
+        onToggleLanguage: toggleLanguage,
         seniorMode: seniorMode,
         onToggleSeniorMode: (val) => setState(() => seniorMode = val),
         smartShieldEnabled: smartShieldEnabled,
@@ -180,6 +262,8 @@ class _AmanAppState extends State<AmanApp> {
 }
 
 class SplashScreen extends StatelessWidget {
+  final bool isArabic;
+  final VoidCallback onToggleLanguage;
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
   final bool smartShieldEnabled;
@@ -195,6 +279,8 @@ class SplashScreen extends StatelessWidget {
 
   const SplashScreen({
     super.key,
+    required this.isArabic,
+    required this.onToggleLanguage,
     required this.seniorMode,
     required this.onToggleSeniorMode,
     required this.smartShieldEnabled,
@@ -214,6 +300,8 @@ class SplashScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) => MainShellScreen(
+          isArabic: isArabic,
+          onToggleLanguage: onToggleLanguage,
           seniorMode: seniorMode,
           onToggleSeniorMode: onToggleSeniorMode,
           smartShieldEnabled: smartShieldEnabled,
@@ -233,55 +321,68 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AmanStrings(isArabic);
+
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset(
-                'assets/logo.png',
-                height: 125,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.shield,
-                  size: 110,
-                  color: AmanColors.primaryGreen,
+      body: AmanWatermarkBackground(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: OutlinedButton(
+                    onPressed: onToggleLanguage,
+                    child: Text(s.langToggleLabel),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'أمان - AMAN',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: AmanColors.navyText,
+                const Spacer(),
+                Image.asset(
+                  'assets/logo.png',
+                  height: 125,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.shield,
+                    size: 110,
+                    color: AmanColors.primaryGreen,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'نكتشف الخطر قبل أن تقع فيه',
-                style: TextStyle(fontSize: 16, color: AmanColors.mutedSlate),
-              ),
-              const SizedBox(height: 36),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton(
-                  onPressed: () => goHome(context),
-                  child: const Text('تسجيل الدخول'),
+                const SizedBox(height: 16),
+                Text(
+                  s.appTitle,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: AmanColors.navyText,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton(
-                  onPressed: () => goHome(context),
-                  child: const Text('الدخول كزائر'),
+                const SizedBox(height: 6),
+                Text(
+                  s.tagline,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, color: AmanColors.mutedSlate),
                 ),
-              ),
-            ],
+                const SizedBox(height: 36),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: () => goHome(context),
+                    child: Text(s.login),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton(
+                    onPressed: () => goHome(context),
+                    child: Text(s.guest),
+                  ),
+                ),
+                const Spacer(),
+              ],
+            ),
           ),
         ),
       ),
@@ -290,6 +391,8 @@ class SplashScreen extends StatelessWidget {
 }
 
 class MainShellScreen extends StatefulWidget {
+  final bool isArabic;
+  final VoidCallback onToggleLanguage;
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
   final bool smartShieldEnabled;
@@ -305,6 +408,8 @@ class MainShellScreen extends StatefulWidget {
 
   const MainShellScreen({
     super.key,
+    required this.isArabic,
+    required this.onToggleLanguage,
     required this.seniorMode,
     required this.onToggleSeniorMode,
     required this.smartShieldEnabled,
@@ -331,6 +436,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => ScanCenterScreen(
+          isArabic: widget.isArabic,
           initialType: initialType,
           initialText: presetText,
           onAddRecord: widget.onAddRecord,
@@ -344,6 +450,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => FamilyShieldScreen(
+          isArabic: widget.isArabic,
           alertsEnabled: widget.familyAlertsEnabled,
           onToggleAlerts: widget.onToggleFamilyAlerts,
           contacts: widget.trustedContacts,
@@ -357,34 +464,54 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void openSmartAssistant() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const SmartAssistantScreen()),
+      MaterialPageRoute(
+        builder: (_) => SmartAssistantScreen(isArabic: widget.isArabic),
+      ),
+    );
+  }
+
+  void openAbout() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AboutAmanScreen(isArabic: widget.isArabic),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AmanStrings(widget.isArabic);
+
     final pages = [
       HomeDashboardTab(
+        isArabic: widget.isArabic,
         onOpenScanType: (initialType) => openScanWithText(initialType),
         onOpenAwareness: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AwarenessScreen()),
+            MaterialPageRoute(
+              builder: (_) => AwarenessScreen(isArabic: widget.isArabic),
+            ),
           );
         },
         onOpenQuiz: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AwarenessQuizScreen()),
+            MaterialPageRoute(
+              builder: (_) => AwarenessQuizScreen(isArabic: widget.isArabic),
+            ),
           );
         },
         onOpenFamilyShield: openFamilyShield,
         onOpenSmartAssistant: openSmartAssistant,
+        onOpenAbout: openAbout,
         onOpenShareForScan: () {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => ShareForScanScreen(
+                isArabic: widget.isArabic,
                 onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
               ),
             ),
@@ -395,6 +522,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             context,
             MaterialPageRoute(
               builder: (_) => ClosingScreen(
+                isArabic: widget.isArabic,
                 onBackToHome: () {
                   Navigator.popUntil(context, (route) => route.isFirst);
                   setState(() => currentIndex = 0);
@@ -405,6 +533,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         },
       ),
       SmartShieldTab(
+        isArabic: widget.isArabic,
         smartShieldEnabled: widget.smartShieldEnabled,
         onToggleSmartShield: widget.onToggleSmartShield,
         familyAlertsEnabled: widget.familyAlertsEnabled,
@@ -412,22 +541,28 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onOpenFamilyShield: openFamilyShield,
       ),
       ScanCenterScreen(
+        isArabic: widget.isArabic,
         initialType: 'رسالة',
         onAddRecord: widget.onAddRecord,
       ),
       HistoryScreen(
+        isArabic: widget.isArabic,
         history: widget.history,
         onClearHistory: widget.onClearHistory,
       ),
       SettingsTab(
+        isArabic: widget.isArabic,
+        onToggleLanguage: widget.onToggleLanguage,
         seniorMode: widget.seniorMode,
         onToggleSeniorMode: widget.onToggleSeniorMode,
         onOpenFamilyShield: openFamilyShield,
+        onOpenAbout: openAbout,
         onOpenShareForScan: () {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => ShareForScanScreen(
+                isArabic: widget.isArabic,
                 onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
               ),
             ),
@@ -438,6 +573,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             context,
             MaterialPageRoute(
               builder: (_) => ClosingScreen(
+                isArabic: widget.isArabic,
                 onBackToHome: () {
                   Navigator.popUntil(context, (route) => route.isFirst);
                   setState(() => currentIndex = 0);
@@ -451,28 +587,58 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('أمان - AMAN'),
+        title: Text(s.appTitle),
         centerTitle: true,
         actions: [
+          TextButton(
+            onPressed: widget.onToggleLanguage,
+            child: Text(
+              s.langToggleLabel,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AmanColors.darkGreen,
+              ),
+            ),
+          ),
           IconButton(
-            tooltip: 'المساعد الذكي',
+            tooltip: s.assistantTitle,
             icon: const Icon(Icons.smart_toy_outlined, color: AmanColors.darkGreen),
             onPressed: openSmartAssistant,
           ),
         ],
       ),
-      body: pages[currentIndex],
+      body: AmanWatermarkBackground(child: pages[currentIndex]),
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
         indicatorColor: AmanColors.mintCard,
         selectedIndex: currentIndex,
         onDestinationSelected: (idx) => setState(() => currentIndex = idx),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: AmanColors.darkGreen), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.security_outlined), selectedIcon: Icon(Icons.security, color: AmanColors.darkGreen), label: 'الدرع'),
-          NavigationDestination(icon: Icon(Icons.search), selectedIcon: Icon(Icons.search, color: AmanColors.darkGreen), label: 'الفحص'),
-          NavigationDestination(icon: Icon(Icons.history), selectedIcon: Icon(Icons.history, color: AmanColors.darkGreen), label: 'السجل'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings, color: AmanColors.darkGreen), label: 'الإعدادات'),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home, color: AmanColors.darkGreen),
+            label: s.home,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.security_outlined),
+            selectedIcon: const Icon(Icons.security, color: AmanColors.darkGreen),
+            label: s.shield,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.search),
+            selectedIcon: const Icon(Icons.search, color: AmanColors.darkGreen),
+            label: s.scan,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.history),
+            selectedIcon: const Icon(Icons.history, color: AmanColors.darkGreen),
+            label: s.history,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings, color: AmanColors.darkGreen),
+            label: s.settings,
+          ),
         ],
       ),
     );
@@ -480,34 +646,39 @@ class _MainShellScreenState extends State<MainShellScreen> {
 }
 
 class HomeDashboardTab extends StatelessWidget {
+  final bool isArabic;
   final ValueChanged<String> onOpenScanType;
   final VoidCallback onOpenAwareness;
   final VoidCallback onOpenQuiz;
   final VoidCallback onOpenFamilyShield;
   final VoidCallback onOpenSmartAssistant;
+  final VoidCallback onOpenAbout;
   final VoidCallback onOpenShareForScan;
   final VoidCallback onOpenClosing;
 
   const HomeDashboardTab({
     super.key,
+    required this.isArabic,
     required this.onOpenScanType,
     required this.onOpenAwareness,
     required this.onOpenQuiz,
     required this.onOpenFamilyShield,
     required this.onOpenSmartAssistant,
+    required this.onOpenAbout,
     required this.onOpenShareForScan,
     required this.onOpenClosing,
   });
 
   @override
   Widget build(BuildContext context) {
+    final s = AmanStrings(isArabic);
     final items = [
-      ('فحص رسالة', Icons.chat_bubble_outline, 'رسالة'),
-      ('فحص رابط', Icons.link, 'رابط'),
-      ('فحص صورة', Icons.image_outlined, 'صورة'),
-      ('درع العائلة', Icons.family_restroom, 'عائلة'),
-      ('التوعية الأمنية', Icons.menu_book_outlined, 'توعية'),
-      ('اختبر وعيك', Icons.sports_esports_outlined, 'لعبة'),
+      (isArabic ? 'فحص رسالة' : 'Scan Message', Icons.chat_bubble_outline, 'رسالة'),
+      (isArabic ? 'فحص رابط' : 'Scan Link', Icons.link, 'رابط'),
+      (isArabic ? 'فحص صورة' : 'Scan Image', Icons.image_outlined, 'صورة'),
+      (isArabic ? 'درع العائلة' : 'Family Shield', Icons.family_restroom, 'عائلة'),
+      (isArabic ? 'التوعية الأمنية' : 'Awareness', Icons.menu_book_outlined, 'توعية'),
+      (isArabic ? 'اختبر وعيك' : 'Security Quiz', Icons.sports_esports_outlined, 'لعبة'),
     ];
 
     return ListView(
@@ -515,10 +686,16 @@ class HomeDashboardTab extends StatelessWidget {
       children: [
         Card(
           color: AmanColors.mintCard,
-          child: const ListTile(
-            leading: Icon(Icons.verified_user, color: AmanColors.primaryGreen, size: 36),
-            title: Text('مرحباً بك - أنت محمي الآن مع أمان', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-            subtitle: Text('افحص الرسائل والروابط والصور قبل التفاعل معها', style: TextStyle(color: AmanColors.mutedSlate)),
+          child: ListTile(
+            leading: const Icon(Icons.verified_user, color: AmanColors.primaryGreen, size: 36),
+            title: Text(
+              s.heroTitle,
+              style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+            ),
+            subtitle: Text(
+              s.heroSubtitle,
+              style: const TextStyle(color: AmanColors.mutedSlate),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -526,14 +703,41 @@ class HomeDashboardTab extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           onTap: onOpenSmartAssistant,
           child: Card(
-            color: Colors.white,
             child: ListTile(
               leading: CircleAvatar(
                 backgroundColor: AmanColors.mintCard,
                 child: const Icon(Icons.smart_toy_outlined, color: AmanColors.primaryGreen),
               ),
-              title: const Text('المساعد الذكي (Gemini AI)', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-              subtitle: const Text('اسأل مستشارك الأمني عن أي رسالة أو اتصال مشبوه فوراً', style: TextStyle(color: AmanColors.mutedSlate)),
+              title: Text(
+                s.assistantTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+              ),
+              subtitle: Text(
+                s.assistantSubtitle,
+                style: const TextStyle(color: AmanColors.mutedSlate),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AmanColors.darkGreen),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onOpenAbout,
+          child: Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AmanColors.mintCard,
+                child: const Icon(Icons.info_outline, color: AmanColors.primaryGreen),
+              ),
+              title: Text(
+                s.aboutTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+              ),
+              subtitle: Text(
+                s.aboutSubtitle,
+                style: const TextStyle(color: AmanColors.mutedSlate),
+              ),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AmanColors.darkGreen),
             ),
           ),
@@ -570,7 +774,11 @@ class HomeDashboardTab extends StatelessWidget {
                   children: [
                     Icon(item.$2, size: 32, color: AmanColors.primaryGreen),
                     const SizedBox(height: 8),
-                    Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                    Text(
+                      item.$1,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                    ),
                   ],
                 ),
               ),
@@ -581,21 +789,107 @@ class HomeDashboardTab extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onOpenShareForScan,
           icon: const Icon(Icons.share_outlined),
-          label: const Text('مشاركة رسالة للفحص السريع'),
+          label: Text(isArabic ? 'مشاركة رسالة للفحص السريع' : 'Share Message for Quick Scan'),
         ),
         const SizedBox(height: 10),
         TextButton.icon(
           onPressed: onOpenClosing,
           icon: const Icon(Icons.shield_moon_outlined, color: AmanColors.darkGreen),
-          label: const Text('عرض الشاشة الختامية لتطبيق أمان', style: TextStyle(color: AmanColors.darkGreen)),
+          label: Text(
+            isArabic ? 'عرض الشاشة الختامية لتطبيق أمان' : 'View AMAN Closing Screen',
+            style: const TextStyle(color: AmanColors.darkGreen),
+          ),
         ),
       ],
     );
   }
 }
 
+class AboutAmanScreen extends StatelessWidget {
+  final bool isArabic;
+
+  const AboutAmanScreen({super.key, required this.isArabic});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AmanStrings(isArabic);
+    final pillars = isArabic
+        ? [
+            ('فحص ذكي متعدد الوسائط', 'تحليل الرسائل النصية والروابط والصور لرصد مؤشرات الاحتيال والتصيد قبل التفاعل معها.'),
+            ('حماية كبار السن والأسرة', 'توفير واجهة مبسطة بخط واضح وميزة درع العائلة لتنبيه الأقارب عند رصد تهديد عالي الخطورة.'),
+            ('مساعد أمني وتوعية مستمرة', 'إرشاد فوري عبر المساعد الذكي ولعبة اختبر وعيك لرفع الوعي الرقمي بأسلوب سهل ومباشر.'),
+          ]
+        : [
+            ('Multi-Channel Smart Scanning', 'Analyzes messages, links, and images to detect phishing and fraud indicators early.'),
+            ('Senior & Family Protection', 'Offers a simplified interface and Family Shield alerts for trusted contacts on high-risk threats.'),
+            ('Smart Advisor & Awareness', 'Provides instant guidance via Smart Assistant and interactive quizzes to build digital awareness.'),
+          ];
+
+    return Scaffold(
+      appBar: AppBar(title: Text(s.aboutTitle)),
+      body: AmanWatermarkBackground(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Card(
+              color: AmanColors.mintCard,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    Image.asset(
+                      'assets/logo.png',
+                      height: 84,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.shield,
+                        size: 72,
+                        color: AmanColors.primaryGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      s.appTitle,
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isArabic
+                          ? 'تطبيق أمان هو منظومة حماية استباقية تهدف إلى كشف محاولات الاحتيال الرقمي والروابط والرسائل المشبوهة قبل وقوع الضرر، مع اهتمام خاص بتسهيل الاستخدام لكبار السن وربطهم بأسرتهم.'
+                          : 'AMAN is a proactive protection app designed to detect digital fraud, suspicious links, and scam messages before harm occurs, with a simplified experience for seniors and family alerts.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AmanColors.navyText, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isArabic ? 'محاور عمل التطبيق:' : 'Key Pillars:',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+            ),
+            const SizedBox(height: 10),
+            ...pillars.map(
+              (p) => Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  leading: const Icon(Icons.check_circle_outline, color: AmanColors.primaryGreen),
+                  title: Text(p.$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                  subtitle: Text(p.$2, style: const TextStyle(color: AmanColors.mutedSlate)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class SmartAssistantScreen extends StatefulWidget {
-  const SmartAssistantScreen({super.key});
+  final bool isArabic;
+
+  const SmartAssistantScreen({super.key, required this.isArabic});
 
   @override
   State<SmartAssistantScreen> createState() => _SmartAssistantScreenState();
@@ -603,34 +897,58 @@ class SmartAssistantScreen extends StatefulWidget {
 
 class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   final TextEditingController msgController = TextEditingController();
-  final List<ChatMessage> messages = [
-    const ChatMessage(
-      text: 'أهلاً بك! أنا مساعدك الأمني الذكي في أمان. اكتب سؤالك أو الصق أي موقف مشبوه وسأساعدك فوراً.',
-      isUser: false,
-    ),
-  ];
+  late final List<ChatMessage> messages;
   bool sending = false;
 
   static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
 
-  final List<String> quickPrompts = const [
-    'وصلتني رسالة من البنك تطلب OTP',
-    'كيف أعرف أن الرابط مزيف؟',
-    'اتصل بي شخص يدّعي أنه من الدعم الفني',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    messages = [
+      ChatMessage(
+        text: widget.isArabic
+            ? 'أهلاً بك! أنا مساعدك الأمني الذكي في أمان. اكتب سؤالك أو الصق أي موقف مشبوه وسأساعدك فوراً.'
+            : 'Welcome! I am your AMAN security assistant. Ask a question or paste a suspicious message.',
+        isUser: false,
+      ),
+    ];
+  }
+
+  List<String> get quickPrompts => widget.isArabic
+      ? const [
+          'وصلتني رسالة من البنك تطلب OTP',
+          'كيف أعرف أن الرابط مزيف؟',
+          'اتصل بي شخص يدّعي أنه من الدعم الفني',
+        ]
+      : const [
+          'Got a bank message asking for OTP',
+          'How do I spot a fake link?',
+          'Caller claims to be tech support',
+        ];
 
   String localSecurityFallback(String question) {
     final q = question.toLowerCase();
-    if (q.contains('otp') || q.contains('رمز') || q.contains('البنك')) {
-      return 'تنبيه مهم: البنوك والجهات الرسمية لا تطلب رمز التحقق (OTP) أو الرقم السري أبداً. تجاهل الرسالة ولا تشارك الرمز مع أي شخص.';
+    if (widget.isArabic) {
+      if (q.contains('otp') || q.contains('رمز') || q.contains('البنك')) {
+        return 'تنبيه مهم: البنوك والجهات الرسمية لا تطلب رمز التحقق (OTP) أو الرقم السري أبداً. تجاهل الرسالة ولا تشارك الرمز مع أي شخص.';
+      }
+      if (q.contains('رابط') || q.contains('مزيف') || q.contains('http')) {
+        return 'تأكد من اسم النطاق الرسمي للجهة، وتجنب الروابط المختصرة (مثل bit.ly) أو الروابط التي تطلب تحديث بياناتك بشكل عاجل.';
+      }
+      if (q.contains('اتصل') || q.contains('مكالمة') || q.contains('الدعم')) {
+        return 'أنهِ المكالمة فوراً إذا طلب المتصل بيانات بنكية أو تحميل تطبيق للتحكم عن بُعد، وتواصل أنت عبر الرقم الرسمي المعتمد للجهة.';
+      }
+      return 'نصيحة أمان: لا تتعجل في اتخاذ أي إجراء مالي أو مشاركة بياناتك الشخصية، ويمكنك فحص أي نص أو رابط في تبويب "الفحص" للتأكد منه.';
+    } else {
+      if (q.contains('otp') || q.contains('bank') || q.contains('code')) {
+        return 'Important: Banks and official entities never ask for your OTP or PIN. Do not share the code or click embedded links.';
+      }
+      if (q.contains('link') || q.contains('fake') || q.contains('http')) {
+        return 'Verify the official domain carefully and avoid shortened links (such as bit.ly) or urgent credential requests.';
+      }
+      return 'Safety tip: Pause before taking urgent action or sharing personal details, and scan the message in the Scan tab.';
     }
-    if (q.contains('رابط') || q.contains('مزيف') || q.contains('http')) {
-      return 'تأكد من اسم النطاق الرسمي للجهة، وتجنب الروابط المختصرة (مثل bit.ly) أو الروابط التي تطلب تحديث بياناتك بشكل عاجل.';
-    }
-    if (q.contains('اتصل') || q.contains('مكالمة') || q.contains('الدعم')) {
-      return 'أنهِ المكالمة فوراً إذا طلب المتصل بيانات بنكية أو تحميل تطبيق للتحكم عن بُعد، وتواصل أنت عبر الرقم الرسمي المعتمد للجهة.';
-    }
-    return 'نصيحة أمان: لا تتعجل في اتخاذ أي إجراء مالي أو مشاركة بياناتك الشخصية، ويمكنك فحص أي نص أو رابط في تبويب "الفحص" للتأكد منه.';
   }
 
   Future<void> sendMessage([String? preset]) async {
@@ -648,8 +966,11 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
     try {
       if (apiKey.isNotEmpty) {
         final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
+        final langInstruction = widget.isArabic
+            ? 'أجب باللغة العربية بأسلوب مبسط وواضح ومباشر في 3 أسطر كحد أقصى'
+            : 'Reply clearly and concisely in English in up to 3 lines';
         final prompt =
-            'أنت المساعد الأمني الذكي داخل تطبيق "أمان" لحماية المستخدمين وكبار السن من الاحتيال الرقمي. أجب باللغة العربية بأسلوب مبسط وواضح ومباشر في 3 أسطر كحد أقصى على السؤال التالي: $text';
+            'أنت المساعد الأمني الذكي داخل تطبيق "أمان" لحماية المستخدمين وكبار السن من الاحتيال الرقمي. $langInstruction على السؤال التالي: $text';
         final response = await model.generateContent([Content.text(prompt)]);
         final aiText = response.text?.trim() ?? '';
         if (aiText.isNotEmpty) {
@@ -657,7 +978,6 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
         }
       }
     } catch (_) {
-      // استخدام الرد الأمني المحلي في حال تعذر الاتصال
     } finally {
       if (mounted) {
         setState(() {
@@ -671,98 +991,108 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('المساعد الذكي - أمان')),
-      body: Column(
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: quickPrompts.map((prompt) {
-                return Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: ActionChip(
-                    backgroundColor: AmanColors.mintCard,
-                    label: Text(prompt, style: const TextStyle(color: AmanColors.navyText)),
-                    onPressed: () => sendMessage(prompt),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: messages.length,
-              itemBuilder: (_, i) {
-                final m = messages[i];
-                return Align(
-                  alignment: m.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(
-                      color: m.isUser ? AmanColors.primaryGreen : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: m.isUser ? null : Border.all(color: AmanColors.mintCard, width: 1.5),
-                    ),
-                    child: Text(
-                      m.text,
-                      style: TextStyle(
-                        color: m.isUser ? Colors.white : AmanColors.navyText,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (sending)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text('جاري التفكير...', style: TextStyle(color: AmanColors.mutedSlate)),
-            ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      appBar: AppBar(
+        title: Text(widget.isArabic ? 'المساعد الذكي - أمان' : 'Smart Assistant - AMAN'),
+      ),
+      body: AmanWatermarkBackground(
+        child: Column(
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: msgController,
-                      onSubmitted: (_) => sendMessage(),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: Colors.white,
-                        hintText: 'اكتب سؤالك للمساعد الذكي...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+                children: quickPrompts.map((prompt) {
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8, right: 4),
+                    child: ActionChip(
+                      backgroundColor: AmanColors.mintCard,
+                      label: Text(prompt, style: const TextStyle(color: AmanColors.navyText)),
+                      onPressed: () => sendMessage(prompt),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 52,
-                    width: 52,
-                    child: FilledButton(
-                      onPressed: sending ? null : () => sendMessage(),
-                      style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                      child: const Icon(Icons.send),
-                    ),
-                  ),
-                ],
+                  );
+                }).toList(),
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: messages.length,
+                itemBuilder: (_, i) {
+                  final m = messages[i];
+                  return Align(
+                    alignment: m.isUser ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      decoration: BoxDecoration(
+                        color: m.isUser ? AmanColors.primaryGreen : Colors.white.withOpacity(0.95),
+                        borderRadius: BorderRadius.circular(16),
+                        border: m.isUser ? null : Border.all(color: AmanColors.mintCard, width: 1.5),
+                      ),
+                      child: Text(
+                        m.text,
+                        style: TextStyle(
+                          color: m.isUser ? Colors.white : AmanColors.navyText,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (sending)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  widget.isArabic ? 'جاري التفكير...' : 'Thinking...',
+                  style: const TextStyle(color: AmanColors.mutedSlate),
+                ),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: msgController,
+                        onSubmitted: (_) => sendMessage(),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText: widget.isArabic
+                              ? 'اكتب سؤالك للمساعد الذكي...'
+                              : 'Ask the smart assistant...',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 52,
+                      width: 52,
+                      child: FilledButton(
+                        onPressed: sending ? null : () => sendMessage(),
+                        style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+                        child: const Icon(Icons.send),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class SmartShieldTab extends StatelessWidget {
+  final bool isArabic;
   final bool smartShieldEnabled;
   final ValueChanged<bool> onToggleSmartShield;
   final bool familyAlertsEnabled;
@@ -771,6 +1101,7 @@ class SmartShieldTab extends StatelessWidget {
 
   const SmartShieldTab({
     super.key,
+    required this.isArabic,
     required this.smartShieldEnabled,
     required this.onToggleSmartShield,
     required this.familyAlertsEnabled,
@@ -782,12 +1113,19 @@ class SmartShieldTab extends StatelessWidget {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('مثال على إشعار الدرع الذكي', style: TextStyle(color: AmanColors.navyText)),
-        content: const Text('تم اكتشاف رسالة مشبوهة تحتوي على رابط غير موثوق. يُنصح بعدم الضغط عليه.'),
+        title: Text(
+          isArabic ? 'مثال على إشعار الدرع الذكي' : 'Smart Shield Alert Sample',
+          style: const TextStyle(color: AmanColors.navyText),
+        ),
+        content: Text(
+          isArabic
+              ? 'تم اكتشاف رسالة مشبوهة تحتوي على رابط غير موثوق. يُنصح بعدم الضغط عليه.'
+              : 'A suspicious message with an untrusted link was detected. Avoid tapping it.',
+        ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('حسناً'),
+            child: Text(isArabic ? 'حسناً' : 'OK'),
           ),
         ],
       ),
@@ -806,13 +1144,25 @@ class SmartShieldTab extends StatelessWidget {
               children: [
                 const Icon(Icons.notifications_active, size: 44, color: AmanColors.primaryGreen),
                 const SizedBox(height: 8),
-                const Text('الدرع الذكي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                Text(
+                  isArabic ? 'الدرع الذكي' : 'Smart Shield',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                ),
                 const SizedBox(height: 4),
-                const Text('تحليل الإشعارات والروابط المشبوهة تلقائياً', style: TextStyle(color: AmanColors.mutedSlate)),
+                Text(
+                  isArabic
+                      ? 'تحليل الإشعارات والروابط المشبوهة تلقائياً'
+                      : 'Automatic analysis of notifications and suspicious links',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AmanColors.mutedSlate),
+                ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   activeTrackColor: AmanColors.primaryGreen,
-                  title: const Text('تفعيل الدرع الذكي', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                  title: Text(
+                    isArabic ? 'تفعيل الدرع الذكي' : 'Enable Smart Shield',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                  ),
                   value: smartShieldEnabled,
                   onChanged: onToggleSmartShield,
                 ),
@@ -821,19 +1171,19 @@ class SmartShieldTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Card(
+        Card(
           child: Column(
             children: [
               ListTile(
-                leading: Icon(Icons.android, color: AmanColors.primaryGreen),
-                title: Text('Android', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-                subtitle: Text('قراءة الإشعارات بعد الإذن'),
+                leading: const Icon(Icons.android, color: AmanColors.primaryGreen),
+                title: const Text('Android', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                subtitle: Text(isArabic ? 'قراءة الإشعارات بعد الإذن' : 'Read notifications with permission'),
               ),
-              Divider(height: 1),
+              const Divider(height: 1),
               ListTile(
-                leading: Icon(Icons.phone_iphone, color: AmanColors.navyText),
-                title: Text('iPhone', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-                subtitle: Text('مشاركة الرسائل للفحص السريع'),
+                leading: const Icon(Icons.phone_iphone, color: AmanColors.navyText),
+                title: const Text('iPhone', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+                subtitle: Text(isArabic ? 'مشاركة الرسائل للفحص السريع' : 'Share messages for quick scanning'),
               ),
             ],
           ),
@@ -842,13 +1192,13 @@ class SmartShieldTab extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => showSampleAlert(context),
           icon: const Icon(Icons.visibility_outlined),
-          label: const Text('معاينة مثال إشعار الدرع الذكي'),
+          label: Text(isArabic ? 'معاينة مثال إشعار الدرع الذكي' : 'Preview Smart Shield Alert'),
         ),
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: onOpenFamilyShield,
           icon: const Icon(Icons.family_restroom),
-          label: const Text('إدارة درع العائلة'),
+          label: Text(isArabic ? 'إدارة درع العائلة' : 'Manage Family Shield'),
         ),
       ],
     );
@@ -856,6 +1206,7 @@ class SmartShieldTab extends StatelessWidget {
 }
 
 class FamilyShieldScreen extends StatefulWidget {
+  final bool isArabic;
   final bool alertsEnabled;
   final ValueChanged<bool> onToggleAlerts;
   final List<String> contacts;
@@ -864,6 +1215,7 @@ class FamilyShieldScreen extends StatefulWidget {
 
   const FamilyShieldScreen({
     super.key,
+    required this.isArabic,
     required this.alertsEnabled,
     required this.onToggleAlerts,
     required this.contacts,
@@ -888,117 +1240,84 @@ class _FamilyShieldScreenState extends State<FamilyShieldScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('درع العائلة')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            color: AmanColors.mintCard,
-            child: const ListTile(
-              leading: Icon(Icons.shield, color: AmanColors.primaryGreen, size: 34),
-              title: Text('احمِ عائلتك من الاحتيال الرقمي', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-              subtitle: Text('إرسال تنبيه عند اكتشاف خطورة مرتفعة'),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: SwitchListTile(
-              activeTrackColor: AmanColors.primaryGreen,
-              title: const Text('تفعيل تنبيهات العائلة', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-              value: widget.alertsEnabled,
-              onChanged: widget.onToggleAlerts,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: contactController,
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: Colors.white,
-              labelText: 'أضيفي رقم موثوق أو اسم قريب',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: handleAdd,
-            icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('+ إضافة رقم موثوق'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const FamilyAlertPreviewScreen()),
-              );
-            },
-            icon: const Icon(Icons.mark_email_unread_outlined),
-            label: const Text('معاينة مثال تنبيه درع العائلة'),
-          ),
-          const SizedBox(height: 16),
-          const Text('الأرقام الموثوقة:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
-          const SizedBox(height: 8),
-          ...List.generate(widget.contacts.length, (i) {
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.phone_in_talk, color: AmanColors.primaryGreen),
-                title: Text(widget.contacts[i], style: const TextStyle(color: AmanColors.navyText)),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: AmanColors.dangerRed),
-                  onPressed: () => widget.onRemoveContact(i),
-                ),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-class FamilyAlertPreviewScreen extends StatelessWidget {
-  const FamilyAlertPreviewScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('رسالة إلى جهة اتصال موثوقة')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      appBar: AppBar(title: Text(widget.isArabic ? 'درع العائلة' : 'Family Shield')),
+      body: AmanWatermarkBackground(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
             Card(
               color: AmanColors.mintCard,
-              child: const Padding(
-                padding: EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.family_restroom, color: AmanColors.darkGreen),
-                        SizedBox(width: 8),
-                        Text('تنبيه أمان العائلي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
-                      ],
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'تم اكتشاف رسالة مشبوهة على جهاز أحد أفراد عائلتك. للمزيد من التفاصيل، يُرجى فتح التطبيق.',
-                      style: TextStyle(fontSize: 15, height: 1.5, color: AmanColors.navyText),
-                    ),
-                  ],
+              child: ListTile(
+                leading: const Icon(Icons.shield, color: AmanColors.primaryGreen, size: 34),
+                title: Text(
+                  widget.isArabic ? 'احمِ عائلتك من الاحتيال الرقمي' : 'Protect Your Family from Digital Fraud',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                ),
+                subtitle: Text(
+                  widget.isArabic ? 'إرسال تنبيه عند اكتشاف خطورة مرتفعة' : 'Send alerts on high-risk detections',
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            const Text(
-              'هذه الرسالة توضيحية لمحاكاة شكل التنبيه المرسل لجهة الاتصال الموثوقة.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AmanColors.mutedSlate),
+            const SizedBox(height: 12),
+            Card(
+              child: SwitchListTile(
+                activeTrackColor: AmanColors.primaryGreen,
+                title: Text(
+                  widget.isArabic ? 'تفعيل تنبيهات العائلة' : 'Enable Family Alerts',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                ),
+                value: widget.alertsEnabled,
+                onChanged: widget.onToggleAlerts,
+              ),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: contactController,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                labelText: widget.isArabic ? 'أضيفي رقم موثوق أو اسم قريب' : 'Add trusted phone or relative',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: handleAdd,
+              icon: const Icon(Icons.person_add_alt_1),
+              label: Text(widget.isArabic ? '+ إضافة رقم موثوق' : '+ Add Trusted Contact'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => FamilyAlertPreviewScreen(isArabic: widget.isArabic),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.mark_email_unread_outlined),
+              label: Text(widget.isArabic ? 'معاينة مثال تنبيه درع العائلة' : 'Preview Family Alert'),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              widget.isArabic ? 'الأرقام الموثوقة:' : 'Trusted Contacts:',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+            ),
+            const SizedBox(height: 8),
+            ...List.generate(widget.contacts.length, (i) {
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.phone_in_talk, color: AmanColors.primaryGreen),
+                  title: Text(widget.contacts[i], style: const TextStyle(color: AmanColors.navyText)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: AmanColors.dangerRed),
+                    onPressed: () => widget.onRemoveContact(i),
+                  ),
+                ),
+              );
+            }),
           ],
         ),
       ),
@@ -1006,10 +1325,70 @@ class FamilyAlertPreviewScreen extends StatelessWidget {
   }
 }
 
+class FamilyAlertPreviewScreen extends StatelessWidget {
+  final bool isArabic;
+
+  const FamilyAlertPreviewScreen({super.key, required this.isArabic});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(isArabic ? 'رسالة إلى جهة اتصال موثوقة' : 'Trusted Contact Alert')),
+      body: AmanWatermarkBackground(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                color: AmanColors.mintCard,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.family_restroom, color: AmanColors.darkGreen),
+                          const SizedBox(width: 8),
+                          Text(
+                            isArabic ? 'تنبيه أمان العائلي' : 'AMAN Family Alert',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isArabic
+                            ? 'تم اكتشاف رسالة مشبوهة على جهاز أحد أفراد عائلتك. للمزيد من التفاصيل، يُرجى فتح التطبيق.'
+                            : 'A suspicious message was detected on a family member’s device. Open the app for details.',
+                        style: const TextStyle(fontSize: 15, height: 1.5, color: AmanColors.navyText),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                isArabic
+                    ? 'هذه الرسالة توضيحية لمحاكاة شكل التنبيه المرسل لجهة الاتصال الموثوقة.'
+                    : 'Sample preview of the alert sent to a trusted contact.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AmanColors.mutedSlate),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ShareForScanScreen extends StatefulWidget {
+  final bool isArabic;
   final ValueChanged<String> onSendToScan;
 
-  const ShareForScanScreen({super.key, required this.onSendToScan});
+  const ShareForScanScreen({super.key, required this.isArabic, required this.onSendToScan});
 
   @override
   State<ShareForScanScreen> createState() => _ShareForScanScreenState();
@@ -1023,93 +1402,53 @@ class _ShareForScanScreenState extends State<ShareForScanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('مشاركة الرسالة للفحص')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              color: AmanColors.mintCard,
-              child: const ListTile(
-                leading: Icon(Icons.share, color: AmanColors.primaryGreen, size: 32),
-                title: Text('انسخ الرسالة أو لقطة الشاشة وشاركها مع أمان لتحليلها', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-                subtitle: Text('مناسبة لفحص الرسائل الواردة في تطبيقات المراسلة أو iPhone'),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: sharedController,
-              maxLines: 4,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                labelText: 'الرسالة المنسوخة للفحص',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: () {
-                  final text = sharedController.text.trim();
-                  if (text.isNotEmpty) {
-                    widget.onSendToScan(text);
-                  }
-                },
-                icon: const Icon(Icons.security_update_good),
-                label: const Text('إرسال إلى الفحص الآن'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class ClosingScreen extends StatelessWidget {
-  final VoidCallback onBackToHome;
-
-  const ClosingScreen({super.key, required this.onBackToHome});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('أمان - AMAN')),
-      body: SafeArea(
+      appBar: AppBar(title: Text(widget.isArabic ? 'مشاركة الرسالة للفحص' : 'Share Message to Scan')),
+      body: AmanWatermarkBackground(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Image.asset(
-                'assets/logo.png',
-                height: 120,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.shield,
-                  size: 105,
-                  color: AmanColors.primaryGreen,
+              Card(
+                color: AmanColors.mintCard,
+                child: ListTile(
+                  leading: const Icon(Icons.share, color: AmanColors.primaryGreen, size: 32),
+                  title: Text(
+                    widget.isArabic
+                        ? 'انسخ الرسالة أو لقطة الشاشة وشاركها مع أمان لتحليلها'
+                        : 'Copy or share a message with AMAN for analysis',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                  ),
+                  subtitle: Text(
+                    widget.isArabic
+                        ? 'مناسبة لفحص الرسائل الواردة في تطبيقات المراسلة أو iPhone'
+                        : 'Useful for messaging apps or iPhone quick checks',
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'أمان - AMAN',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+              TextField(
+                controller: sharedController,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white,
+                  labelText: widget.isArabic ? 'الرسالة المنسوخة للفحص' : 'Copied message to scan',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'نكتشف الخطر قبل أن تقع فيه',
-                style: TextStyle(fontSize: 17, color: AmanColors.mutedSlate),
-              ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
               SizedBox(
-                width: double.infinity,
                 height: 52,
-                child: FilledButton(
-                  onPressed: onBackToHome,
-                  child: const Text('العودة إلى الصفحة الرئيسية'),
+                child: FilledButton.icon(
+                  onPressed: () {
+                    final text = sharedController.text.trim();
+                    if (text.isNotEmpty) {
+                      widget.onSendToScan(text);
+                    }
+                  },
+                  icon: const Icon(Icons.security_update_good),
+                  label: Text(widget.isArabic ? 'إرسال إلى الفحص الآن' : 'Send to Scan Now'),
                 ),
               ),
             ],
@@ -1120,8 +1459,67 @@ class ClosingScreen extends StatelessWidget {
   }
 }
 
+class ClosingScreen extends StatelessWidget {
+  final bool isArabic;
+  final VoidCallback onBackToHome;
+
+  const ClosingScreen({super.key, required this.isArabic, required this.onBackToHome});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AmanStrings(isArabic);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(s.appTitle)),
+      body: AmanWatermarkBackground(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  'assets/logo.png',
+                  height: 120,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.shield,
+                    size: 105,
+                    color: AmanColors.primaryGreen,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  s.appTitle,
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  s.tagline,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 17, color: AmanColors.mutedSlate),
+                ),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: onBackToHome,
+                    child: Text(isArabic ? 'العودة إلى الصفحة الرئيسية' : 'Back to Home'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class AwarenessQuizScreen extends StatefulWidget {
-  const AwarenessQuizScreen({super.key});
+  final bool isArabic;
+
+  const AwarenessQuizScreen({super.key, required this.isArabic});
 
   @override
   State<AwarenessQuizScreen> createState() => _AwarenessQuizScreenState();
@@ -1176,81 +1574,96 @@ class _AwarenessQuizScreenState extends State<AwarenessQuizScreen> {
     final q = questions[index];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('اختبر وعيك')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('السؤال ${index + 1} من ${questions.length} | النقاط: $score',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.mutedSlate)),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    const Text('هل هذه الرسالة آمنة؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-                    const SizedBox(height: 14),
-                    Text(q.message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
-                  ],
-                ),
+      appBar: AppBar(title: Text(widget.isArabic ? 'اختبر وعيك' : 'Awareness Quiz')),
+      body: AmanWatermarkBackground(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.isArabic
+                    ? 'السؤال ${index + 1} من ${questions.length} | النقاط: $score'
+                    : 'Question ${index + 1} of ${questions.length} | Score: $score',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.mutedSlate),
               ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 50,
-                    child: FilledButton(
-                      onPressed: () => answer(true),
-                      style: FilledButton.styleFrom(backgroundColor: AmanColors.dangerRed),
-                      child: const Text('احتيالية'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SizedBox(
-                    height: 50,
-                    child: FilledButton(
-                      onPressed: () => answer(false),
-                      child: const Text('آمنة'),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (answeredCorrectly != null) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Card(
-                color: answeredCorrectly! ? AmanColors.mintCard : AmanColors.dangerRed.withOpacity(0.08),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        answeredCorrectly! ? 'إجابة صحيحة!' : 'إجابة غير موفقة',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: answeredCorrectly! ? AmanColors.darkGreen : AmanColors.dangerRed,
-                        ),
+                        widget.isArabic ? 'هل هذه الرسالة آمنة؟' : 'Is this message safe?',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText),
                       ),
-                      const SizedBox(height: 6),
-                      Text(q.explanation, style: const TextStyle(color: AmanColors.navyText)),
+                      const SizedBox(height: 14),
+                      Text(q.message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              OutlinedButton(
-                onPressed: nextQuestion,
-                child: Text(index + 1 < questions.length ? 'السؤال التالي' : 'إعادة اللعبة'),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: FilledButton(
+                        onPressed: () => answer(true),
+                        style: FilledButton.styleFrom(backgroundColor: AmanColors.dangerRed),
+                        child: Text(widget.isArabic ? 'احتيالية' : 'Scam'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 50,
+                      child: FilledButton(
+                        onPressed: () => answer(false),
+                        child: Text(widget.isArabic ? 'آمنة' : 'Safe'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
+              if (answeredCorrectly != null) ...[
+                const SizedBox(height: 20),
+                Card(
+                  color: answeredCorrectly! ? AmanColors.mintCard : AmanColors.dangerRed.withOpacity(0.08),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          answeredCorrectly!
+                              ? (widget.isArabic ? 'إجابة صحيحة!' : 'Correct!')
+                              : (widget.isArabic ? 'إجابة غير موفقة' : 'Not quite'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: answeredCorrectly! ? AmanColors.darkGreen : AmanColors.dangerRed,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(q.explanation, style: const TextStyle(color: AmanColors.navyText)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton(
+                  onPressed: nextQuestion,
+                  child: Text(
+                    index + 1 < questions.length
+                        ? (widget.isArabic ? 'السؤال التالي' : 'Next Question')
+                        : (widget.isArabic ? 'إعادة اللعبة' : 'Restart Quiz'),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1258,12 +1671,14 @@ class _AwarenessQuizScreenState extends State<AwarenessQuizScreen> {
 }
 
 class ScanCenterScreen extends StatefulWidget {
+  final bool isArabic;
   final String initialType;
   final String? initialText;
   final ValueChanged<ScanRecord> onAddRecord;
 
   const ScanCenterScreen({
     super.key,
+    required this.isArabic,
     required this.initialType,
     this.initialText,
     required this.onAddRecord,
@@ -1304,7 +1719,9 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
   Future<void> runScan() async {
     final text = inputController.text.trim();
     if (text.isEmpty && pickedBytes == null) {
-      setState(() => errorMessage = 'أدخلي نصاً أو رابطاً أو اختاري صورة أولاً.');
+      setState(() => errorMessage = widget.isArabic
+          ? 'أدخلي نصاً أو رابطاً أو اختاري صورة أولاً.'
+          : 'Enter text or a link, or pick an image first.');
       return;
     }
 
@@ -1315,8 +1732,10 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
 
     try {
       int score = 20;
-      String verdict = 'آمن مبدئياً';
-      String advice = 'لا توجد مؤشرات احتيال واضحة، ومع ذلك تجنبي مشاركة البيانات الحساسة.';
+      String verdict = widget.isArabic ? 'آمن مبدئياً' : 'Likely Safe';
+      String advice = widget.isArabic
+          ? 'لا توجد مؤشرات احتيال واضحة، ومع ذلك تجنبي مشاركة البيانات الحساسة.'
+          : 'No clear scam signs found; avoid sharing sensitive information.';
 
       final lower = text.toLowerCase();
       if (lower.contains('ربحت') ||
@@ -1324,10 +1743,12 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           lower.contains('otp') ||
           lower.contains('تحديث بيانات') ||
           lower.contains('bit.ly') ||
-          lower.contains('[http://]http://')) {
+          lower.contains('http://')) {
         score = 86;
-        verdict = 'خطورة مرتفعة - احتمال احتيال';
-        advice = 'لا تضغطي على أي رابط ولا تشاركي أرقام الحسابات أو رموز التحقق.';
+        verdict = widget.isArabic ? 'خطورة مرتفعة - احتمال احتيال' : 'High Risk - Likely Scam';
+        advice = widget.isArabic
+            ? 'لا تضغطي على أي رابط ولا تشاركي أرقام الحسابات أو رموز التحقق.'
+            : 'Do not click any link or share account details or verification codes.';
       }
 
       if (apiKey.isNotEmpty) {
@@ -1346,7 +1767,9 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
         }
       }
 
-      final summary = text.isNotEmpty ? text : 'فحص صورة مرفقة';
+      final summary = text.isNotEmpty
+          ? text
+          : (widget.isArabic ? 'فحص صورة مرفقة' : 'Attached image scan');
       widget.onAddRecord(
         ScanRecord(
           type: selectedType,
@@ -1361,6 +1784,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => ResultScreen(
+            isArabic: widget.isArabic,
             score: score,
             verdict: verdict,
             advice: advice,
@@ -1369,7 +1793,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
         ),
       );
     } catch (e) {
-      setState(() => errorMessage = 'تعذر إتمام الفحص: $e');
+      setState(() => errorMessage = widget.isArabic ? 'تعذر إتمام الفحص: $e' : 'Scan failed: $e');
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -1383,10 +1807,10 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'رسالة', label: Text('رسالة')),
-            ButtonSegment(value: 'رابط', label: Text('رابط')),
-            ButtonSegment(value: 'صورة', label: Text('صورة')),
+          segments: [
+            ButtonSegment(value: 'رسالة', label: Text(widget.isArabic ? 'رسالة' : 'Message')),
+            ButtonSegment(value: 'رابط', label: Text(widget.isArabic ? 'رابط' : 'Link')),
+            ButtonSegment(value: 'صورة', label: Text(widget.isArabic ? 'صورة' : 'Image')),
           ],
           selected: {selectedType},
           onSelectionChanged: (val) => setState(() => selectedType = val.first),
@@ -1398,7 +1822,9 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           decoration: InputDecoration(
             filled: true,
             fillColor: Colors.white,
-            labelText: selectedType == 'رابط' ? 'الصقي الرابط هنا' : 'اكتبي أو الصقي النص المراد فحصه',
+            labelText: selectedType == 'رابط'
+                ? (widget.isArabic ? 'الصقي الرابط هنا' : 'Paste link here')
+                : (widget.isArabic ? 'اكتبي أو الصقي النص المراد فحصه' : 'Enter or paste text to scan'),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
@@ -1406,7 +1832,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
         OutlinedButton.icon(
           onPressed: pickImage,
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('اختيار صورة من الجهاز'),
+          label: Text(widget.isArabic ? 'اختيار صورة من الجهاز' : 'Pick Image from Device'),
         ),
         if (pickedBytes != null) ...[
           const SizedBox(height: 12),
@@ -1424,7 +1850,11 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           height: 52,
           child: FilledButton(
             onPressed: loading ? null : runScan,
-            child: Text(loading ? 'جاري التحليل...' : 'ابدأ الفحص الشامل'),
+            child: Text(
+              loading
+                  ? (widget.isArabic ? 'جاري التحليل...' : 'Analyzing...')
+                  : (widget.isArabic ? 'ابدأ الفحص الشامل' : 'Start Full Scan'),
+            ),
           ),
         ),
       ],
@@ -1433,6 +1863,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
 }
 
 class ResultScreen extends StatelessWidget {
+  final bool isArabic;
   final int score;
   final String verdict;
   final String advice;
@@ -1440,6 +1871,7 @@ class ResultScreen extends StatelessWidget {
 
   const ResultScreen({
     super.key,
+    required this.isArabic,
     required this.score,
     required this.verdict,
     required this.advice,
@@ -1452,36 +1884,47 @@ class ResultScreen extends StatelessWidget {
     final Color accent = highRisk ? AmanColors.dangerRed : AmanColors.primaryGreen;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('نتيجة التحليل')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              color: accent.withOpacity(0.08),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Icon(highRisk ? Icons.warning_amber_rounded : Icons.check_circle, color: accent, size: 54),
-                    const SizedBox(height: 10),
-                    Text('مستوى الخطورة: $score / 100', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: accent)),
-                    const SizedBox(height: 6),
-                    Text(verdict, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
-                  ],
+      appBar: AppBar(title: Text(isArabic ? 'نتيجة التحليل' : 'Analysis Result')),
+      body: AmanWatermarkBackground(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                color: accent.withOpacity(0.08),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Icon(highRisk ? Icons.warning_amber_rounded : Icons.check_circle, color: accent, size: 54),
+                      const SizedBox(height: 10),
+                      Text(
+                        isArabic ? 'مستوى الخطورة: $score / 100' : 'Risk Score: $score / 100',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: accent),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(verdict, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const Text('التوصية:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
-            const SizedBox(height: 6),
-            Text(advice, style: const TextStyle(color: AmanColors.mutedSlate)),
-            const SizedBox(height: 16),
-            const Text('المحتوى المفحوص:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText)),
-            const SizedBox(height: 6),
-            Text(contentPreview, style: const TextStyle(color: AmanColors.mutedSlate)),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                isArabic ? 'التوصية:' : 'Recommendation:',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+              ),
+              const SizedBox(height: 6),
+              Text(advice, style: const TextStyle(color: AmanColors.mutedSlate)),
+              const SizedBox(height: 16),
+              Text(
+                isArabic ? 'المحتوى المفحوص:' : 'Scanned Content:',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+              ),
+              const SizedBox(height: 6),
+              Text(contentPreview, style: const TextStyle(color: AmanColors.mutedSlate)),
+            ],
+          ),
         ),
       ),
     );
@@ -1489,11 +1932,13 @@ class ResultScreen extends StatelessWidget {
 }
 
 class HistoryScreen extends StatelessWidget {
+  final bool isArabic;
   final List<ScanRecord> history;
   final VoidCallback onClearHistory;
 
   const HistoryScreen({
     super.key,
+    required this.isArabic,
     required this.history,
     required this.onClearHistory,
   });
@@ -1507,18 +1952,26 @@ class HistoryScreen extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('سجل الفحوصات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+              Text(
+                isArabic ? 'سجل الفحوصات' : 'Scan History',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+              ),
               if (history.isNotEmpty)
                 TextButton(
                   onPressed: onClearHistory,
-                  child: const Text('حذف السجل', style: TextStyle(color: AmanColors.dangerRed)),
+                  child: Text(
+                    isArabic ? 'حذف السجل' : 'Clear History',
+                    style: const TextStyle(color: AmanColors.dangerRed),
+                  ),
                 ),
             ],
           ),
         ),
         Expanded(
           child: history.isEmpty
-              ? const Center(child: Text('لا توجد فحوصات مسجلة حالياً'))
+              ? Center(
+                  child: Text(isArabic ? 'لا توجد فحوصات مسجلة حالياً' : 'No scan records yet'),
+                )
               : ListView.builder(
                   itemCount: history.length,
                   itemBuilder: (_, i) {
@@ -1544,27 +1997,37 @@ class HistoryScreen extends StatelessWidget {
 }
 
 class AwarenessScreen extends StatelessWidget {
-  const AwarenessScreen({super.key});
+  final bool isArabic;
+
+  const AwarenessScreen({super.key, required this.isArabic});
 
   @override
   Widget build(BuildContext context) {
-    final tips = [
-      ('علامات الرسائل المزيفة', 'الاستعجال، الجوائز غير المتوقعة، أو طلب أرقام سرية ورموز تحقق.'),
-      ('تجنب الروابط المشبوهة', 'تحققي من الرابط دائماً ولا تضغطي على روابط مختصرة مجهولة المصدر.'),
-      ('حماية الحسابات', 'لا تشاركي كلمة المرور أو رمز التحقق OTP مع أي شخص يدّعي أنه من جهة رسمية.'),
-    ];
+    final tips = isArabic
+        ? const [
+            ('علامات الرسائل المزيفة', 'الاستعجال، الجوائز غير المتوقعة، أو طلب أرقام سرية ورموز تحقق.'),
+            ('تجنب الروابط المشبوهة', 'تحققي من الرابط دائماً ولا تضغطي على روابط مختصرة مجهولة المصدر.'),
+            ('حماية الحسابات', 'لا تشاركي كلمة المرور أو رمز التحقق OTP مع أي شخص يدّعي أنه من جهة رسمية.'),
+          ]
+        : const [
+            ('Fake Message Signs', 'Urgency, unexpected prizes, or requests for PINs and verification codes.'),
+            ('Avoid Suspicious Links', 'Always check links and avoid unknown shortened URLs.'),
+            ('Protect Accounts', 'Never share passwords or OTP codes with anyone claiming to be official.'),
+          ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('التوعية الأمنية')),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: tips.length,
-        itemBuilder: (_, i) => Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            leading: const Icon(Icons.shield_outlined, color: AmanColors.primaryGreen),
-            title: Text(tips[i].$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-            subtitle: Text(tips[i].$2),
+      appBar: AppBar(title: Text(isArabic ? 'التوعية الأمنية' : 'Security Awareness')),
+      body: AmanWatermarkBackground(
+        child: ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: tips.length,
+          itemBuilder: (_, i) => Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.shield_outlined, color: AmanColors.primaryGreen),
+              title: Text(tips[i].$1, style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
+              subtitle: Text(tips[i].$2),
+            ),
           ),
         ),
       ),
@@ -1573,30 +2036,54 @@ class AwarenessScreen extends StatelessWidget {
 }
 
 class SettingsTab extends StatelessWidget {
+  final bool isArabic;
+  final VoidCallback onToggleLanguage;
   final bool seniorMode;
   final ValueChanged<bool> onToggleSeniorMode;
   final VoidCallback onOpenFamilyShield;
+  final VoidCallback onOpenAbout;
   final VoidCallback onOpenShareForScan;
   final VoidCallback onOpenClosing;
 
   const SettingsTab({
     super.key,
+    required this.isArabic,
+    required this.onToggleLanguage,
     required this.seniorMode,
     required this.onToggleSeniorMode,
     required this.onOpenFamilyShield,
+    required this.onOpenAbout,
     required this.onOpenShareForScan,
     required this.onOpenClosing,
   });
 
   @override
   Widget build(BuildContext context) {
+    final s = AmanStrings(isArabic);
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Card(
+          child: ListTile(
+            leading: const Icon(Icons.language, color: AmanColors.primaryGreen),
+            title: Text(
+              isArabic ? 'اللغة / Language' : 'Language / اللغة',
+              style: const TextStyle(color: AmanColors.navyText),
+            ),
+            subtitle: Text(isArabic ? 'العربية (RTL)' : 'English (LTR)'),
+            trailing: OutlinedButton(
+              onPressed: onToggleLanguage,
+              child: Text(s.langToggleLabel),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
           child: SwitchListTile(
             activeTrackColor: AmanColors.primaryGreen,
-            title: const Text('الوضع المبسط لكبار السن', style: TextStyle(color: AmanColors.navyText)),
+            title: Text(s.seniorModeTitle, style: const TextStyle(color: AmanColors.navyText)),
+            subtitle: Text(s.seniorModeSubtitle, style: const TextStyle(color: AmanColors.mutedSlate)),
             value: seniorMode,
             onChanged: onToggleSeniorMode,
           ),
@@ -1605,7 +2092,10 @@ class SettingsTab extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.family_restroom, color: AmanColors.primaryGreen),
-            title: const Text('درع العائلة وجهات الاتصال', style: TextStyle(color: AmanColors.navyText)),
+            title: Text(
+              isArabic ? 'درع العائلة وجهات الاتصال' : 'Family Shield & Contacts',
+              style: const TextStyle(color: AmanColors.navyText),
+            ),
             trailing: const Icon(Icons.chevron_left),
             onTap: onOpenFamilyShield,
           ),
@@ -1613,8 +2103,21 @@ class SettingsTab extends StatelessWidget {
         const SizedBox(height: 12),
         Card(
           child: ListTile(
+            leading: const Icon(Icons.info_outline, color: AmanColors.primaryGreen),
+            title: Text(s.aboutTitle, style: const TextStyle(color: AmanColors.navyText)),
+            subtitle: Text(s.aboutSubtitle),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onOpenAbout,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
             leading: const Icon(Icons.share_outlined, color: AmanColors.primaryGreen),
-            title: const Text('مشاركة رسالة للفحص', style: TextStyle(color: AmanColors.navyText)),
+            title: Text(
+              isArabic ? 'مشاركة رسالة للفحص' : 'Share Message to Scan',
+              style: const TextStyle(color: AmanColors.navyText),
+            ),
             trailing: const Icon(Icons.chevron_left),
             onTap: onOpenShareForScan,
           ),
@@ -1622,9 +2125,12 @@ class SettingsTab extends StatelessWidget {
         const SizedBox(height: 12),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.info_outline, color: AmanColors.primaryGreen),
-            title: const Text('الشاشة الختامية وعن التطبيق', style: TextStyle(color: AmanColors.navyText)),
-            subtitle: const Text('أمان - نكتشف الخطر قبل أن تقع فيه'),
+            leading: const Icon(Icons.shield_moon_outlined, color: AmanColors.primaryGreen),
+            title: Text(
+              isArabic ? 'الشاشة الختامية وعن التطبيق' : 'Closing & About Screen',
+              style: const TextStyle(color: AmanColors.navyText),
+            ),
+            subtitle: Text(s.tagline),
             trailing: const Icon(Icons.chevron_left),
             onTap: onOpenClosing,
           ),
