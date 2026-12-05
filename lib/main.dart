@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
-
+import 'app_language.dart';
 void main() {
   runApp(const AmanApp());
 }
@@ -194,9 +194,16 @@ class _AmanAppState extends State<AmanApp> {
       surface: AmanColors.softMintBg,
       onSurface: AmanColors.navyText,
     );
-
-    return MaterialApp(
+ return ValueListenableBuilder<Locale>(
+      valueListenable: AppLanguage.currentLocale,
+      builder: (context, locale, _) {
+        final isRtl = locale.languageCode == 'ar';
+        return Directionality(
+          textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+          child:
+     MaterialApp(
       debugShowCheckedModeBanner: false,
+      locale: locale,
       title: isArabic ? 'أمان - AMAN' : 'AMAN',
       theme: ThemeData(
         useMaterial3: true,
@@ -258,6 +265,9 @@ class _AmanAppState extends State<AmanApp> {
         onClearHistory: clearHistory,
       ),
     );
+     );
+  },
+);
   }
 }
 
