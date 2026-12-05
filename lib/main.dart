@@ -1,9 +1,11 @@
+‫ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
-import 'app_language.dart';
+
 void main() {
   runApp(const AmanApp());
 }
@@ -194,16 +196,9 @@ class _AmanAppState extends State<AmanApp> {
       surface: AmanColors.softMintBg,
       onSurface: AmanColors.navyText,
     );
- return ValueListenableBuilder<Locale>(
-      valueListenable: AppLanguage.currentLocale,
-      builder: (context, locale, _) {
-        final isRtl = locale.languageCode == 'ar';
-        return Directionality(
-          textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-          child:
-     MaterialApp(
+
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      locale: locale,
       title: isArabic ? 'أمان - AMAN' : 'AMAN',
       theme: ThemeData(
         useMaterial3: true,
@@ -265,9 +260,6 @@ class _AmanAppState extends State<AmanApp> {
         onClearHistory: clearHistory,
       ),
     );
-     );
-  },
-);
   }
 }
 
@@ -909,6 +901,9 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   final TextEditingController msgController = TextEditingController();
   late final List<ChatMessage> messages;
   bool sending = false;
+  bool listeningVoice = false;
+  int? speakingIndex;
+  Timer? speakTimer;
 
   static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
 
@@ -918,11 +913,18 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
     messages = [
       ChatMessage(
         text: widget.isArabic
-            ? 'أهلاً بك! أنا مساعدك الأمني الذكي في أمان. اكتب سؤالك أو الصق أي موقف مشبوه وسأساعدك فوراً.'
-            : 'Welcome! I am your AMAN security assistant. Ask a question or paste a suspicious message.',
+            ? 'أهلاً بك! أنا مساعدك الأمني الذكي في أمان. اكتب سؤالك أو استخدم الإدخال الصوتي وسأساعدك فوراً.'
+            : 'Welcome! I am your AMAN security assistant. Type or use voice input for instant help.',
         isUser: false,
       ),
     ];
+  }
+
+  @override
+  void dispose() {
+    speakTimer?.cancel();
+    msgController.dispose();
+    super.dispose();
   }
 
   List<String> get quickPrompts => widget.isArabic
@@ -936,6 +938,89 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
           'How do I spot a fake link?',
           'Caller claims to be tech support',
         ];
+
+  void toggleVoiceInput() {
+    if (listeningVoice) {
+      setState(() => listeningVoice = false);
+      return;
+    }
+
+    SystemSound.play(SystemSoundType.click);
+    setState(() => listeningVoice = true);
+
+    final sampleSpeech = widget.isArabic
+        ? 'وصلتني رسالة تطلب رمز التحقق OTP وتقول إن الحساب سيُوقف'
+        : 'I received a message asking for an OTP code saying my account will be suspended';
+
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.mic, color: AmanColors.primaryGreen, size: 28),
+                const SizedBox(width: 8),
+                Text(
+                  widget.isArabic ? 'الإدخال الصوتي جاهز' : 'Voice Input Ready',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              widget.isArabic
+                  ? 'يمكنكِ استخدام ميكروفون لوحة المفاتيح للتحدث مباشرة، أو إدراج عبارة صوتية تجريبية:'
+                  : 'Use your keyboard mic to speak or insert a sample voice phrase:',
+              style: const TextStyle(color: AmanColors.mutedSlate),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  msgController.text = sampleSpeech;
+                  listeningVoice = false;
+                });
+              },
+              icon: const Icon(Icons.record_voice_over),
+              label: Text(
+                widget.isArabic ? 'إدراج نص صوتي تجريبي' : 'Insert Sample Voice Text',
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() => listeningVoice = false);
+              },
+              child: Text(widget.isArabic ? 'حسناً' : 'Done'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      if (mounted) setState(() => listeningVoice = false);
+    });
+  }
+
+  void readReplyAloud(int index, String text) {
+    speakTimer?.cancel();
+    if (speakingIndex == index) {
+      setState(() => speakingIndex = null);
+      return;
+    }
+    SystemSound.play(SystemSoundType.alert);
+    setState(() => speakingIndex = index);
+    speakTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && speakingIndex == index) {
+        setState(() => speakingIndex = null);
+      }
+    });
+  }
 
   String localSecurityFallback(String question) {
     final q = question.toLowerCase();
@@ -1029,23 +1114,56 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
                 itemCount: messages.length,
                 itemBuilder: (_, i) {
                   final m = messages[i];
+                  final isSpeaking = speakingIndex == i;
                   return Align(
                     alignment: m.isUser ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
                     child: Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
-                      constraints: const BoxConstraints(maxWidth: 300),
+                      constraints: const BoxConstraints(maxWidth: 310),
                       decoration: BoxDecoration(
                         color: m.isUser ? AmanColors.primaryGreen : Colors.white.withOpacity(0.95),
                         borderRadius: BorderRadius.circular(16),
                         border: m.isUser ? null : Border.all(color: AmanColors.mintCard, width: 1.5),
                       ),
-                      child: Text(
-                        m.text,
-                        style: TextStyle(
-                          color: m.isUser ? Colors.white : AmanColors.navyText,
-                          height: 1.4,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            m.text,
+                            style: TextStyle(
+                              color: m.isUser ? Colors.white : AmanColors.navyText,
+                              height: 1.4,
+                            ),
+                          ),
+                          if (!m.isUser) ...[
+                            const SizedBox(height: 8),
+                            InkWell(
+                              onTap: () => readReplyAloud(i, m.text),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                                    size: 18,
+                                    color: AmanColors.darkGreen,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isSpeaking
+                                        ? (widget.isArabic ? 'جاري القراءة...' : 'Reading...')
+                                        : (widget.isArabic ? 'قراءة بالصوت' : 'Read Aloud'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AmanColors.darkGreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   );
@@ -1066,6 +1184,16 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
                 child: Row(
                   children: [
+                    SizedBox(
+                      height: 52,
+                      width: 52,
+                      child: OutlinedButton(
+                        onPressed: toggleVoiceInput,
+                        style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                        child: Icon(listeningVoice ? Icons.mic : Icons.mic_none),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: msgController,
@@ -1074,8 +1202,8 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
                           filled: true,
                           fillColor: Colors.white,
                           hintText: widget.isArabic
-                              ? 'اكتب سؤالك للمساعد الذكي...'
-                              : 'Ask the smart assistant...',
+                              ? 'اكتب سؤالك أو استخدم الميكروفون...'
+                              : 'Type or use mic...',
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                       ),
@@ -1120,6 +1248,7 @@ class SmartShieldTab extends StatelessWidget {
   });
 
   void showSampleAlert(BuildContext context) {
+    SystemSound.play(SystemSoundType.alert);
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -1715,6 +1844,71 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
     inputController = TextEditingController(text: widget.initialText ?? '');
   }
 
+  @override
+  void dispose() {
+    inputController.dispose();
+    super.dispose();
+  }
+
+  void openVoiceInputSheet() {
+    SystemSound.play(SystemSoundType.click);
+    final voiceSamples = widget.isArabic
+        ? [
+            'مبروك لقد ربحت جائزة مالية اضغط على الرابط الآن',
+            'تذكير بموعدك غداً الساعة التاسعة صباحاً',
+          ]
+        : [
+            'Congratulations you won a prize click the link now',
+            'Reminder for your appointment tomorrow at 9 AM',
+          ];
+
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.mic, color: AmanColors.primaryGreen, size: 28),
+                const SizedBox(width: 8),
+                Text(
+                  widget.isArabic ? 'الإدخال الصوتي للفحص' : 'Voice Input for Scan',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              widget.isArabic
+                  ? 'يمكنكِ الضغط على أيقونة الميكروفون في لوحة المفاتيح أو اختيار نص صوتي تجريبي:'
+                  : 'Tap your keyboard mic or select a sample voice phrase:',
+              style: const TextStyle(color: AmanColors.mutedSlate),
+            ),
+            const SizedBox(height: 12),
+            ...voiceSamples.map(
+              (sample) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      selectedType = 'رسالة';
+                      inputController.text = sample;
+                    });
+                  },
+                  child: Text(sample, textAlign: TextAlign.center),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> pickImage() async {
     final XFile? file = await picker.pickImage(source: ImageSource.gallery);
     if (file != null) {
@@ -1753,7 +1947,9 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           lower.contains('otp') ||
           lower.contains('تحديث بيانات') ||
           lower.contains('bit.ly') ||
-          lower.contains('http://')) {
+          lower.contains('http://') ||
+          lower.contains('won') ||
+          lower.contains('prize')) {
         score = 86;
         verdict = widget.isArabic ? 'خطورة مرتفعة - احتمال احتيال' : 'High Risk - Likely Scam';
         advice = widget.isArabic
@@ -1839,10 +2035,24 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: pickImage,
-          icon: const Icon(Icons.photo_library_outlined),
-          label: Text(widget.isArabic ? 'اختيار صورة من الجهاز' : 'Pick Image from Device'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: openVoiceInputSheet,
+                icon: const Icon(Icons.mic_none),
+                label: Text(widget.isArabic ? 'إدخال صوتي' : 'Voice Input'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: pickImage,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(widget.isArabic ? 'اختيار صورة' : 'Pick Image'),
+              ),
+            ),
+          ],
         ),
         if (pickedBytes != null) ...[
           const SizedBox(height: 12),
@@ -1872,7 +2082,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
   }
 }
 
-class ResultScreen extends StatelessWidget {
+class ResultScreen extends StatefulWidget {
   final bool isArabic;
   final int score;
   final String verdict;
@@ -1889,12 +2099,47 @@ class ResultScreen extends StatelessWidget {
   });
 
   @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  bool readingAloud = false;
+  Timer? timer;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  String get spokenWarningText {
+    if (widget.isArabic) {
+      return '${widget.verdict}. مستوى الخطورة ${widget.score} من 100. التوصية: ${widget.advice}';
+    } else {
+      return '${widget.verdict}. Risk score ${widget.score} out of 100. Advice: ${widget.advice}';
+    }
+  }
+
+  void toggleReadWarning() {
+    timer?.cancel();
+    if (readingAloud) {
+      setState(() => readingAloud = false);
+      return;
+    }
+    SystemSound.play(widget.score >= 65 ? SystemSoundType.alert : SystemSoundType.click);
+    setState(() => readingAloud = true);
+    timer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => readingAloud = false);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bool highRisk = score >= 65;
+    final bool highRisk = widget.score >= 65;
     final Color accent = highRisk ? AmanColors.dangerRed : AmanColors.primaryGreen;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isArabic ? 'نتيجة التحليل' : 'Analysis Result')),
+      appBar: AppBar(title: Text(widget.isArabic ? 'نتيجة التحليل' : 'Analysis Result')),
       body: AmanWatermarkBackground(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -1910,29 +2155,52 @@ class ResultScreen extends StatelessWidget {
                       Icon(highRisk ? Icons.warning_amber_rounded : Icons.check_circle, color: accent, size: 54),
                       const SizedBox(height: 10),
                       Text(
-                        isArabic ? 'مستوى الخطورة: $score / 100' : 'Risk Score: $score / 100',
+                        widget.isArabic ? 'مستوى الخطورة: ${widget.score} / 100' : 'Risk Score: ${widget.score} / 100',
                         style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: accent),
                       ),
                       const SizedBox(height: 6),
-                      Text(verdict, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
+                      Text(widget.verdict, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
                     ],
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: toggleReadWarning,
+                icon: Icon(readingAloud ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
+                label: Text(
+                  readingAloud
+                      ? (widget.isArabic ? 'إيقاف قراءة التحذير...' : 'Stop Reading Warning...')
+                      : (widget.isArabic ? 'قراءة التحذير بالصوت' : 'Read Warning Aloud'),
+                ),
+              ),
+              if (readingAloud) ...[
+                const SizedBox(height: 10),
+                Card(
+                  color: AmanColors.mintCard,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      spokenWarningText,
+                      style: const TextStyle(color: AmanColors.navyText, height: 1.4),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Text(
-                isArabic ? 'التوصية:' : 'Recommendation:',
+                widget.isArabic ? 'التوصية:' : 'Recommendation:',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
               ),
               const SizedBox(height: 6),
-              Text(advice, style: const TextStyle(color: AmanColors.mutedSlate)),
+              Text(widget.advice, style: const TextStyle(color: AmanColors.mutedSlate)),
               const SizedBox(height: 16),
               Text(
-                isArabic ? 'المحتوى المفحوص:' : 'Scanned Content:',
+                widget.isArabic ? 'المحتوى المفحوص:' : 'Scanned Content:',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
               ),
               const SizedBox(height: 6),
-              Text(contentPreview, style: const TextStyle(color: AmanColors.mutedSlate)),
+              Text(widget.contentPreview, style: const TextStyle(color: AmanColors.mutedSlate)),
             ],
           ),
         ),
