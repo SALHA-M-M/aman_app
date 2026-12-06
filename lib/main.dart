@@ -574,7 +574,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
         isArabic: widget.isArabic,
         alertsEnabled: widget.alertsEnabled,
         onToggleAlerts: (_) {},
-        contacts: const [],         
+        contacts: const [],
+        onAddContact: (_) {},         
       ),
       ScanCenterScreen(
         isArabic: widget.isArabic,
