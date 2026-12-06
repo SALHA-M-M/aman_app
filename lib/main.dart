@@ -1,4 +1,12 @@
 import 'dart:async';
+import 'package:notification_listener_service/notification_event.dart';
+import 'package:notification_listener_service/notification_listener_service.dart';
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'package:notification_listener_service/notification_event.dart';
+import 'package:notification_listener_service/notification_listener_service.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -9,7 +17,33 @@ import 'package:image_picker/image_picker.dart';
 void main() {
   runApp(const AmanApp());
 }
+Future<bool> requestMicPermission(BuildContext context, bool isArabic) async {
+  var status = await Permission.microphone.status;
+  if (!status.isGranted) {
+    status = await Permission.microphone.request();
+  }
 
+  if (status.isGranted) {
+    return true;
+  }
+
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isArabic
+              ? 'يرجى السماح بإذن الميكروفون من إعدادات التطبيق لاستخدام الإدخال الصوتي.'
+              : 'Please allow microphone permission in app settings for voice input.',
+        ),
+        action: SnackBarAction(
+          label: isArabic ? 'الإعدادات' : 'Settings',
+          onPressed: () => openAppSettings(),
+        ),
+      ),
+    );
+  }
+  return false;
+}
 class AmanColors {
   static const Color primaryGreen = Color(0xFF16A34A);
   static const Color darkGreen = Color(0xFF15803D);
@@ -932,7 +966,8 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
           'Caller claims to be tech support',
         ];
 
-  void toggleVoiceInput() {
+  void toggleVoiceInput()async {final allowed = await requestMicPermission(context, isArabic);
+if (!allowed) return;
     if (listeningVoice) {
       setState(() => listeningVoice = false);
       return;
@@ -1222,7 +1257,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   }
 }
 
-class SmartShieldTab extends StatelessWidget {
+class SmartShieldTab extends StatelessWidget class SmartShieldTab extends StatefulWidget {
   final bool isArabic;
   final bool smartShieldEnabled;
   final ValueChanged<bool> onToggleSmartShield;
@@ -1242,51 +1277,53 @@ class SmartShieldTab extends StatelessWidget {
     required this.onOpenShareForScan,
   });
 
-  void showSampleAlert(BuildContext context) {
-    SystemSound.play(SystemSoundType.alert);
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          isArabic ? 'مثال على إشعار الدرع الذكي' : 'Smart Shield Alert Sample',
-          style: const TextStyle(color: AmanColors.navyText),
-        ),
-        content: Text(
-          isArabic
-              ? 'تم اكتشاف رسالة مشبوهة تحتوي على رابط غير موثوق. يُنصح بعدم الضغط عليه.'
-              : 'A suspicious message with an untrusted link was detected. Avoid tapping it.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(isArabic ? 'حسناً' : 'OK'),
-          ),
-        ],
-      ),
-    );
+  @override
+  State<SmartShieldTab> createState() => _SmartShieldTabState();
+}
+
+class _SmartShieldTabState extends State<SmartShieldTab> {
+  StreamSubscription<ServiceNotificationEvent>? _sub;
+  bool granted = false;
+  String lastNotif = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAndListen();
   }
 
-  void showAndroidInfo(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          isArabic ? 'حماية أندرويد (Android)' : 'Android Protection',
-          style: const TextStyle(color: AmanColors.navyText),
-        ),
-        content: Text(
-          isArabic
-              ? 'على أجهزة Android، يراقب الدرع الذكي الإشعارات والروابط الواردة لتنبيهك عند رصد محاولة احتيال بعد منح صلاحية الوصول للإشعارات.'
-              : 'On Android devices, Smart Shield monitors incoming notifications and links to alert you of potential fraud once notification access is granted.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(isArabic ? 'حسناً' : 'OK'),
-          ),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkAndListen() async {
+    final ok = await NotificationListenerService.isPermissionGranted();
+    if (mounted) setState(() => granted = ok);
+    if (ok && widget.smartShieldEnabled) {
+      _startStream();
+    }
+  }
+
+  Future<void> _askPermission() async {
+    final ok = await NotificationListenerService.requestPermission();
+    if (!mounted) return;
+    setState(() => granted = ok);
+    if (ok && widget.smartShieldEnabled) {
+      _startStream();
+    }
+  }
+
+  void _startStream() {
+    _sub?.cancel();
+    _sub = NotificationListenerService.notificationsStream.listen((event) {
+      if (!widget.smartShieldEnabled || !mounted || event.hasRemoved == true) return;
+      final text = '${event.title ?? ''} - ${event.content ?? ''}'.trim();
+      if (text.isNotEmpty) {
+        setState(() => lastNotif = text);
+      }
+    });
   }
 
   @override
@@ -1299,103 +1336,55 @@ class SmartShieldTab extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                const Icon(Icons.notifications_active, size: 44, color: AmanColors.primaryGreen),
-                const SizedBox(height: 8),
-                Text(
-                  isArabic ? 'الدرع الذكي' : 'Smart Shield',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isArabic
-                      ? 'تحليل الإشعارات والروابط المشبوهة تلقائياً'
-                      : 'Automatic analysis of notifications and suspicious links',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AmanColors.mutedSlate),
-                ),
-                const SizedBox(height: 8),
                 SwitchListTile(
-                  activeTrackColor: AmanColors.primaryGreen,
-                  title: Text(
-                    isArabic ? 'تفعيل الدرع الذكي' : 'Enable Smart Shield',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                  title: Text(widget.isArabic ? 'تفعيل الدرع الذكي' : 'Enable Smart Shield'),
+                  subtitle: Text(
+                    granted
+                        ? (widget.isArabic ? 'صلاحية الإشعارات مفعّلة' : 'Notification access enabled')
+                        : (widget.isArabic ? 'يتطلب إذن الوصول للإشعارات' : 'Needs notification access'),
                   ),
-                  value: smartShieldEnabled,
-                  onChanged: onToggleSmartShield,
+                  value: widget.smartShieldEnabled,
+                  onChanged: (val) async {
+                    widget.onToggleSmartShield(val);
+                    if (val && !granted) {
+                      await _askPermission();
+                    } else if (val && granted) {
+                      _startStream();
+                    } else {
+                      await _sub?.cancel();
+                    }
+                  },
                 ),
+                if (!granted)
+                  OutlinedButton.icon(
+                    onPressed: _askPermission,
+                    icon: const Icon(Icons.lock_open),
+                    label: Text(widget.isArabic ? 'طلب إذن الإشعارات' : 'Request Notification Access'),
+                  ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.android, color: AmanColors.primaryGreen),
-                title: const Text('Android', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-                subtitle: Text(isArabic ? 'قراءة الإشعارات بعد الإذن' : 'Read notifications with permission'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => showAndroidInfo(context),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.phone_iphone, color: AmanColors.navyText),
-                title: const Text('iPhone', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
-                subtitle: Text(isArabic ? 'مشاركة الرسائل للفحص السريع' : 'Share messages for quick scanning'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: onOpenShareForScan,
-              ),
-            ],
+        if (lastNotif.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.notifications_active),
+              title: Text(widget.isArabic ? 'آخر إشعار وصل:' : 'Last notification:'),
+              subtitle: Text(lastNotif),
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => showSampleAlert(context),
-          icon: const Icon(Icons.visibility_outlined),
-          label: Text(isArabic ? 'معاينة مثال إشعار الدرع الذكي' : 'Preview Smart Shield Alert'),
-        ),
-        const SizedBox(height: 10),
         FilledButton.icon(
-          onPressed: onOpenFamilyShield,
+          onPressed: widget.onOpenFamilyShield,
           icon: const Icon(Icons.family_restroom),
-          label: Text(isArabic ? 'إدارة درع العائلة' : 'Manage Family Shield'),
+          label: Text(widget.isArabic ? 'درع العائلة' : 'Family Shield'),
         ),
       ],
     );
   }
-}
-
-class FamilyShieldScreen extends StatefulWidget {
-  final bool isArabic;
-  final bool alertsEnabled;
-  final ValueChanged<bool> onToggleAlerts;
-  final List<String> contacts;
-  final ValueChanged<String> onAddContact;
-  final ValueChanged<int> onRemoveContact;
-
-  const FamilyShieldScreen({
-    super.key,
-    required this.isArabic,
-    required this.alertsEnabled,
-    required this.onToggleAlerts,
-    required this.contacts,
-    required this.onAddContact,
-    required this.onRemoveContact,
-  });
-
-  @override
-  State<FamilyShieldScreen> createState() => _FamilyShieldScreenState();
-}
-
-class _FamilyShieldScreenState extends State<FamilyShieldScreen> {
-  final TextEditingController contactController = TextEditingController();
-
-  void handleAdd() {
-    final val = contactController.text.trim();
-    if (val.isEmpty) return;
-    widget.onAddContact(val);
-    contactController.clear();
+}}ntactController.clear();
   }
 
   @override
