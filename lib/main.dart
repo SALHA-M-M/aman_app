@@ -485,7 +485,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => FamilyShieldScreen(
+        builder: (_) => SmartShieldTab(
           isArabic: widget.isArabic,
           alertsEnabled: widget.familyAlertsEnabled,
           onToggleAlerts: widget.onToggleFamilyAlerts,
@@ -966,7 +966,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
           'Caller claims to be tech support',
         ];
 
-  void toggleVoiceInput()async {final allowed = await requestMicPermission(context, isArabic);
+  void toggleVoiceInput() async {final allowed = await requestMicPermission(context,widget. isArabic);
 if (!allowed) return;
     if (listeningVoice) {
       setState(() => listeningVoice = false);
@@ -1257,24 +1257,22 @@ if (!allowed) return;
   }
 }
 
-class SmartShieldTab extends StatelessWidget class SmartShieldTab extends StatefulWidget {
+class SmartShieldTab extends StatefulWidget {
   final bool isArabic;
-  final bool smartShieldEnabled;
-  final ValueChanged<bool> onToggleSmartShield;
-  final bool familyAlertsEnabled;
-  final ValueChanged<bool> onToggleFamilyAlerts;
-  final VoidCallback onOpenFamilyShield;
-  final VoidCallback onOpenShareForScan;
+  final bool alertsEnabled;
+  final ValueChanged<bool> onToggleAlerts;
+  final List<String> contacts;
+  final ValueChanged<String> onAddContact;
+  final ValueChanged<int> onRemoveContact;
 
   const SmartShieldTab({
     super.key,
     required this.isArabic,
-    required this.smartShieldEnabled,
-    required this.onToggleSmartShield,
-    required this.familyAlertsEnabled,
-    required this.onToggleFamilyAlerts,
-    required this.onOpenFamilyShield,
-    required this.onOpenShareForScan,
+    required this.alertsEnabled,
+    required this.onToggleAlerts,
+    required this.contacts,
+    required this.onAddContact,
+    required this.onRemoveContact,
   });
 
   @override
@@ -1282,143 +1280,46 @@ class SmartShieldTab extends StatelessWidget class SmartShieldTab extends Statef
 }
 
 class _SmartShieldTabState extends State<SmartShieldTab> {
-  StreamSubscription<ServiceNotificationEvent>? _sub;
-  bool granted = false;
-  String lastNotif = '';
+  final TextEditingController contactController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _checkAndListen();
+  void handleAdd() {
+    final value = contactController.text.trim();
+    if (value.isNotEmpty) {
+      widget.onAddContact(value);
+      contactController.clear();
+    }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    contactController.dispose();
     super.dispose();
-  }
-
-  Future<void> _checkAndListen() async {
-    final ok = await NotificationListenerService.isPermissionGranted();
-    if (mounted) setState(() => granted = ok);
-    if (ok && widget.smartShieldEnabled) {
-      _startStream();
-    }
-  }
-
-  Future<void> _askPermission() async {
-    final ok = await NotificationListenerService.requestPermission();
-    if (!mounted) return;
-    setState(() => granted = ok);
-    if (ok && widget.smartShieldEnabled) {
-      _startStream();
-    }
-  }
-
-  void _startStream() {
-    _sub?.cancel();
-    _sub = NotificationListenerService.notificationsStream.listen((event) {
-      if (!widget.smartShieldEnabled || !mounted || event.hasRemoved == true) return;
-      final text = '${event.title ?? ''} - ${event.content ?? ''}'.trim();
-      if (text.isNotEmpty) {
-        setState(() => lastNotif = text);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: Text(widget.isArabic ? 'تفعيل الدرع الذكي' : 'Enable Smart Shield'),
-                  subtitle: Text(
-                    granted
-                        ? (widget.isArabic ? 'صلاحية الإشعارات مفعّلة' : 'Notification access enabled')
-                        : (widget.isArabic ? 'يتطلب إذن الوصول للإشعارات' : 'Needs notification access'),
-                  ),
-                  value: widget.smartShieldEnabled,
-                  onChanged: (val) async {
-                    widget.onToggleSmartShield(val);
-                    if (val && !granted) {
-                      await _askPermission();
-                    } else if (val && granted) {
-                      _startStream();
-                    } else {
-                      await _sub?.cancel();
-                    }
-                  },
-                ),
-                if (!granted)
-                  OutlinedButton.icon(
-                    onPressed: _askPermission,
-                    icon: const Icon(Icons.lock_open),
-                    label: Text(widget.isArabic ? 'طلب إذن الإشعارات' : 'Request Notification Access'),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        if (lastNotif.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.notifications_active),
-              title: Text(widget.isArabic ? 'آخر إشعار وصل:' : 'Last notification:'),
-              subtitle: Text(lastNotif),
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: widget.onOpenFamilyShield,
-          icon: const Icon(Icons.family_restroom),
-          label: Text(widget.isArabic ? 'درع العائلة' : 'Family Shield'),
-        ),
-      ],
-    );
-  }
-}}ntactController.clear();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.isArabic ? 'درع العائلة' : 'Family Shield')),
       body: AmanWatermarkBackground(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              color: AmanColors.mintCard,
-              child: ListTile(
-                leading: const Icon(Icons.shield, color: AmanColors.primaryGreen, size: 34),
-                title: Text(
-                  widget.isArabic ? 'احمِ عائلتك من الاحتيال الرقمي' : 'Protect Your Family from Digital Fraud',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
-                ),
-                subtitle: Text(
-                  widget.isArabic ? 'إرسال تنبيه عند اكتشاف خطورة مرتفعة' : 'Send alerts on high-risk detections',
+            SwitchListTile(
+              activeTrackColor: AmanColors.primaryGreen,
+              title: Text(
+                widget.isArabic ? 'تفعيل تنبيهات العائلة' : 'Enable Family Alerts',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: AmanColors.navyText,
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: SwitchListTile(
-                activeTrackColor: AmanColors.primaryGreen,
-                title: Text(
-                  widget.isArabic ? 'تفعيل تنبيهات العائلة' : 'Enable Family Alerts',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText),
-                ),
-                value: widget.alertsEnabled,
-                onChanged: widget.onToggleAlerts,
+              subtitle: Text(
+                widget.isArabic
+                    ? 'إرسال تنبيه عند اكتشاف خطورة مرتفعة'
+                    : 'Send alerts on high-risk detections',
               ),
+              value: widget.alertsEnabled,
+              onChanged: widget.onToggleAlerts,
             ),
             const SizedBox(height: 12),
             TextField(
@@ -1426,15 +1327,21 @@ class _SmartShieldTabState extends State<SmartShieldTab> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
-                labelText: widget.isArabic ? 'أضيفي رقم موثوق أو اسم قريب' : 'Add trusted phone or relative',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                labelText: widget.isArabic
+                    ? 'أضيفي رقم موثوق أو اسم قريب'
+                    : 'Add trusted phone or relative',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: handleAdd,
               icon: const Icon(Icons.person_add_alt_1),
-              label: Text(widget.isArabic ? '+ إضافة رقم موثوق' : '+ Add Trusted Contact'),
+              label: Text(
+                widget.isArabic ? '+ إضافة رقم موثوق' : '+ Add Trusted Contact',
+              ),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -1442,27 +1349,46 @@ class _SmartShieldTabState extends State<SmartShieldTab> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => FamilyAlertPreviewScreen(isArabic:widget.isArabic),
+                    builder: (_) => FamilyAlertPreviewScreen(
+                      isArabic: widget.isArabic,
+                    ),
                   ),
                 );
               },
               icon: const Icon(Icons.mark_email_unread_outlined),
-              label: Text(widget.isArabic ? 'معاينة مثال تنبيه درع العائلة' : 'Preview Family Alert'),
+              label: Text(
+                widget.isArabic
+                    ? 'معاينة مثال تنبيه درع العائلة'
+                    : 'Preview Family Alert',
+              ),
             ),
             const SizedBox(height: 16),
             Text(
               widget.isArabic ? 'الأرقام الموثوقة:' : 'Trusted Contacts:',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: AmanColors.navyText,
+              ),
             ),
             const SizedBox(height: 8),
             ...List.generate(widget.contacts.length, (i) {
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  leading: const Icon(Icons.phone_in_talk, color: AmanColors.primaryGreen),
-                  title: Text(widget.contacts[i], style: const TextStyle(color: AmanColors.navyText)),
+                  leading: const Icon(
+                    Icons.phone_in_talk,
+                    color: AmanColors.primaryGreen,
+                  ),
+                  title: Text(
+                    widget.contacts[i],
+                    style: const TextStyle(color: AmanColors.navyText),
+                  ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: AmanColors.dangerRed),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AmanColors.dangerRed,
+                    ),
                     onPressed: () => widget.onRemoveContact(i),
                   ),
                 ),
