@@ -481,6 +481,18 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
+  void openShareForScan() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ShareForScanScreen(
+          isArabic: widget.isArabic,
+          onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AmanStrings(widget.isArabic);
@@ -508,17 +520,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onOpenFamilyShield: openFamilyShield,
         onOpenSmartAssistant: openSmartAssistant,
         onOpenAbout: openAbout,
-        onOpenShareForScan: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ShareForScanScreen(
-                isArabic: widget.isArabic,
-                onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
-              ),
-            ),
-          );
-        },
+        onOpenShareForScan: openShareForScan,
         onOpenClosing: () {
           Navigator.push(
             context,
@@ -541,6 +543,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         familyAlertsEnabled: widget.familyAlertsEnabled,
         onToggleFamilyAlerts: widget.onToggleFamilyAlerts,
         onOpenFamilyShield: openFamilyShield,
+        onOpenShareForScan: openShareForScan,
       ),
       ScanCenterScreen(
         isArabic: widget.isArabic,
@@ -559,17 +562,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onToggleSeniorMode: widget.onToggleSeniorMode,
         onOpenFamilyShield: openFamilyShield,
         onOpenAbout: openAbout,
-        onOpenShareForScan: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ShareForScanScreen(
-                isArabic: widget.isArabic,
-                onSendToScan: (text) => openScanWithText('رسالة', presetText: text),
-              ),
-            ),
-          );
-        },
+        onOpenShareForScan: openShareForScan,
         onOpenClosing: () {
           Navigator.push(
             context,
@@ -1236,6 +1229,7 @@ class SmartShieldTab extends StatelessWidget {
   final bool familyAlertsEnabled;
   final ValueChanged<bool> onToggleFamilyAlerts;
   final VoidCallback onOpenFamilyShield;
+  final VoidCallback onOpenShareForScan;
 
   const SmartShieldTab({
     super.key,
@@ -1245,6 +1239,7 @@ class SmartShieldTab extends StatelessWidget {
     required this.familyAlertsEnabled,
     required this.onToggleFamilyAlerts,
     required this.onOpenFamilyShield,
+    required this.onOpenShareForScan,
   });
 
   void showSampleAlert(BuildContext context) {
@@ -1260,6 +1255,29 @@ class SmartShieldTab extends StatelessWidget {
           isArabic
               ? 'تم اكتشاف رسالة مشبوهة تحتوي على رابط غير موثوق. يُنصح بعدم الضغط عليه.'
               : 'A suspicious message with an untrusted link was detected. Avoid tapping it.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(isArabic ? 'حسناً' : 'OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void showAndroidInfo(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(
+          isArabic ? 'حماية أندرويد (Android)' : 'Android Protection',
+          style: const TextStyle(color: AmanColors.navyText),
+        ),
+        content: Text(
+          isArabic
+              ? 'على أجهزة Android، يراقب الدرع الذكي الإشعارات والروابط الواردة لتنبيهك عند رصد محاولة احتيال بعد منح صلاحية الوصول للإشعارات.'
+              : 'On Android devices, Smart Shield monitors incoming notifications and links to alert you of potential fraud once notification access is granted.',
         ),
         actions: [
           FilledButton(
@@ -1317,12 +1335,16 @@ class SmartShieldTab extends StatelessWidget {
                 leading: const Icon(Icons.android, color: AmanColors.primaryGreen),
                 title: const Text('Android', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
                 subtitle: Text(isArabic ? 'قراءة الإشعارات بعد الإذن' : 'Read notifications with permission'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => showAndroidInfo(context),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.phone_iphone, color: AmanColors.navyText),
                 title: const Text('iPhone', style: TextStyle(fontWeight: FontWeight.bold, color: AmanColors.navyText)),
                 subtitle: Text(isArabic ? 'مشاركة الرسائل للفحص السريع' : 'Share messages for quick scanning'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: onOpenShareForScan,
               ),
             ],
           ),
