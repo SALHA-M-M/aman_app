@@ -573,7 +573,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
       SmartShieldTab(
         isArabic: widget.isArabic,
         alertsEnabled: widget.alertsEnabled,
-        onToggleAlerts: (_) {},         
+        onToggleAlerts: (_) {},
+        contacts: const [],         
       ),
       ScanCenterScreen(
         isArabic: widget.isArabic,
