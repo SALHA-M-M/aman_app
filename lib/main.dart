@@ -1434,7 +1434,7 @@ class _SmartShieldTabState extends State<SmartShieldTab> {
             FilledButton.icon(
               onPressed: handleAdd,
               icon: const Icon(Icons.person_add_alt_1),
-              label: Text(isArabic ? '+ إضافة رقم موثوق' : '+ Add Trusted Contact'),
+              label: Text(widget.isArabic ? '+ إضافة رقم موثوق' : '+ Add Trusted Contact'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -1442,28 +1442,28 @@ class _SmartShieldTabState extends State<SmartShieldTab> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => FamilyAlertPreviewScreen(isArabic:isArabic),
+                    builder: (_) => FamilyAlertPreviewScreen(isArabic:widget.isArabic),
                   ),
                 );
               },
               icon: const Icon(Icons.mark_email_unread_outlined),
-              label: Text(isArabic ? 'معاينة مثال تنبيه درع العائلة' : 'Preview Family Alert'),
+              label: Text(widget.isArabic ? 'معاينة مثال تنبيه درع العائلة' : 'Preview Family Alert'),
             ),
             const SizedBox(height: 16),
             Text(
-              isArabic ? 'الأرقام الموثوقة:' : 'Trusted Contacts:',
+              widget.isArabic ? 'الأرقام الموثوقة:' : 'Trusted Contacts:',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
             ),
             const SizedBox(height: 8),
-            ...List.generate(contacts.length, (i) {
+            ...List.generate(widget.contacts.length, (i) {
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: const Icon(Icons.phone_in_talk, color: AmanColors.primaryGreen),
-                  title: Text(contacts[i], style: const TextStyle(color: AmanColors.navyText)),
+                  title: Text(widget.contacts[i], style: const TextStyle(color: AmanColors.navyText)),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline, color: AmanColors.dangerRed),
-                    onPressed: () => ,onRemoveContact(i),
+                    onPressed: () => widget.onRemoveContact(i),
                   ),
                 ),
               );
