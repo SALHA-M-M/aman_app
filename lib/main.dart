@@ -572,8 +572,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       ),
       SmartShieldTab(
         isArabic: widget.isArabic,
-        alertsEnabled: widget.alertsEnabled,
-        onToggleSmartShield: widget.onToggleSmartShield,
+        alertsEnabled: widget.alertsEnabled,        
         familyAlertsEnabled: widget.familyAlertsEnabled,
         onToggleFamilyAlerts: widget.onToggleFamilyAlerts,
         onOpenFamilyShield: openFamilyShield,
