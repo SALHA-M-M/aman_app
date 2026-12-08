@@ -510,7 +510,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AboutAmanScreen(isArabic: widget.isArabic),
+   builder: (_) => AboutProjectScreen(isArabic: widget.isArabic),
       ),
     );
   }
@@ -2350,6 +2350,236 @@ class SettingsTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+class AboutProjectScreen extends StatelessWidget {
+  final bool isArabic;
+
+  const AboutProjectScreen({super.key, required this.isArabic});
+
+  @override
+  Widget build(BuildContext context) {
+    final String teamLeader = isArabic
+        ? 'صالحة مطلق معيوف الراشدي'
+        : 'Salha Mutlaq Maayuf Al-Rashidi';
+
+    final List<String> teamMembers = [
+      'مشاعل الزبيدي',
+      'جود الصحبي',
+      'فاطمه الشرقي',
+      'لميس الفقيه',
+      'اامنه الفقيه',
+      'رغد الفقيه',
+      'غيثه العبدلي',
+    ];
+
+    return Directionality(
+      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isArabic ? 'عن التطبيق والمشروع' : 'About the Project'),
+          centerTitle: true,
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // شعار واسم التطبيق وصفة المشروع
+              Center(
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset(
+                        'assets/logo.png',
+                        width: 96,
+                        height: 96,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.shield_rounded,
+                          size: 84,
+                          color: Colors.teal,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      isArabic ? 'تطبيق أمان' : 'Aman App',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        isArabic
+                            ? 'مشروع تخرج — دبلوم الأمن السيبراني'
+                            : 'Graduation Project — Cybersecurity Diploma',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.teal.shade800,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // بطاقة شرح فكرة البرنامج وكونه مشروع تخرج
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.security_rounded, color: Colors.teal.shade700),
+                          const SizedBox(width: 8),
+                          Text(
+                            isArabic
+                                ? 'فكرة البرنامج ومشروع التخرج'
+                                : 'Program Idea & Graduation Project',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        isArabic
+                            ? 'يُعد برنامج «أمان» مشروع تخرج متكامل لطالبات دبلوم الأمن السيبراني، صُمّم لحماية المستخدمين — ولا سيما كبار السن — من مخاطر الاحتيال الإلكتروني والرسائل والروابط المشبوهة. يجمع البرنامج بين الفحص الذكي والتنبيه الفوري والمسموع، ودعم الدرع العائلي، وواجهة مبسطة وسهلة التصفح لتعزيز الوعي والوقاية الرقمية اليومية.'
+                            : 'Aman is a comprehensive graduation project by Cybersecurity Diploma students designed to protect users—especially senior citizens—from phishing, scams, and suspicious links or messages. It combines smart analysis, instant and spoken alerts, family shield support, and a simplified interface for everyday digital safety.',
+                        style: const TextStyle(fontSize: 15, height: 1.65),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // بطاقة قائدة الفريق وأعضاء الفريق
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isArabic ? 'فريق العمل (الطالبات)' : 'Project Team',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // قائدة الفريق
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.teal.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.teal.withOpacity(0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.workspace_premium_rounded,
+                              color: Colors.teal.shade800,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isArabic ? 'قائدة الفريق' : 'Team Leader',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.teal.shade800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    teamLeader,
+                                    style: const TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // أعضاء الفريق / الطالبات
+                      Text(
+                        isArabic ? 'أعضاء الفريق' : 'Team Members',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ...teamMembers.map(
+                        (member) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.verified_user_outlined,
+                                size: 18,
+                                color: Colors.teal,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  member,
+                                  style: const TextStyle(fontSize: 15),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
