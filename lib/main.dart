@@ -2488,7 +2488,7 @@ class AboutProjectScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isArabic ? 'فريق العمل (الطالبات)' : 'Project Team',
+                        isArabic ? 'فريق امان ' : 'Project Team',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
