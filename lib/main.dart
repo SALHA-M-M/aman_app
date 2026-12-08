@@ -2365,13 +2365,13 @@ class AboutProjectScreen extends StatelessWidget {
         : 'Salha Mutlaq Maayuf Al-Rashidi';
 
     final List<String> teamMembers = [
-      'مشاعل الزبيدي',
-      'جود الصحبي',
-      'فاطمه الشرقي',
-      'لميس الفقيه',
-      'اامنه الفقيه',
-      'رغد الفقيه',
-      'غيثه العبدلي',
+      'مشاعل عمرالزبيدي',
+      'جود ياسين الصحبي',
+      'فاطمه ابراهيم الشرقي',
+      'لميس بلقاسم الفقيه',
+      'امنه عبدالله الفقيه',
+      'رغد حسن الفقيه',
+      'غيثه محمد العبدلي',
     ];
 
     return Directionality(
