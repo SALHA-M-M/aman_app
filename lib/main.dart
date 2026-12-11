@@ -975,10 +975,11 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
 
     await _flutterTts.speak(cleanText);
   }
+
   List<String> _checkScamWarnings(String text) {
     if (text.trim().isEmpty) return [];
     return ScamKeywords.detectAllWarnings(text);
-}
+  }
 
   static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
 
@@ -998,6 +999,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   @override
   void dispose() {
     speakTimer?.cancel();
+    _flutterTts.stop();
     msgController.dispose();
     super.dispose();
   }
@@ -1014,8 +1016,9 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
           'Caller claims to be tech support',
         ];
 
-  void toggleVoiceInput() async {final allowed = await requestMicPermission(context,widget. isArabic);
-if (!allowed) return;
+  void toggleVoiceInput() async {
+    final allowed = await requestMicPermission(context, widget.isArabic);
+    if (!allowed) return;
     if (listeningVoice) {
       setState(() => listeningVoice = false);
       return;
@@ -1042,7 +1045,11 @@ if (!allowed) return;
                 const SizedBox(width: 8),
                 Text(
                   widget.isArabic ? 'الإدخال الصوتي جاهز' : 'Voice Input Ready',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AmanColors.navyText,
+                  ),
                 ),
               ],
             ),
@@ -1122,50 +1129,49 @@ if (!allowed) return;
     }
   }
 
- Future<void> sendMessage([String? preset]) async {
-  final text = (preset ?? msgController.text).trim();
-  if (text.isEmpty || sending) return;
+  Future<void> sendMessage([String? preset]) async {
+    final text = (preset ?? msgController.text).trim();
+    if (text.isEmpty || sending) return;
 
-  setState(() {
-    messages.add(ChatMessage(text: text, isUser: true));
-    if (preset == null) msgController.clear();
-    sending = true;
-  });
+    setState(() {
+      messages.add(ChatMessage(text: text, isUser: true));
+      if (preset == null) msgController.clear();
+      sending = true;
+    });
 
-  final warnings = _checkScamWarnings(text);
-  final warningBanner = warnings.isNotEmpty
-      ? (widget.isArabic
-          ? '⚠️ تنبيه أمني: تم رصد مؤشرات احتيال (${warnings.join(' • ')})\n\n'
-          : '⚠️ Security Alert: Scam indicators detected (${warnings.join(' • ')})\n\n')
-      : '';
+    final warnings = _checkScamWarnings(text);
+    final warningBanner = warnings.isNotEmpty
+        ? (widget.isArabic
+            ? '⚠️ تنبيه أمني: تم رصد مؤشرات احتيال (${warnings.join(' • ')})\n\n'
+            : '⚠️ Security Alert: Scam indicators detected (${warnings.join(' • ')})\n\n')
+        : '';
 
-  // رد احتياطي إذا انقطع الإنترنت
-  final lower = text.toLowerCase();
-  final isAboutAman = lower.contains('أمان') ||
-      lower.contains('امان') ||
-      lower.contains('فكرة') ||
-      lower.contains('البرنامج') ||
-      lower.contains('التطبيق') ||
-      lower.contains('aman');
+    final lower = text.toLowerCase();
+    final isAboutAman = lower.contains('أمان') ||
+        lower.contains('امان') ||
+        lower.contains('فكرة') ||
+        lower.contains('البرنامج') ||
+        lower.contains('التطبيق') ||
+        lower.contains('aman');
 
-  String reply = isAboutAman
-      ? (widget.isArabic
-          ? 'تطبيق "أمان" هو مشروع تخرج في دبلوم الأمن السيبراني، مستلهم من رؤية السعودية 2030 للاهتمام بكبار السن وحمايتهم من الاحتيال الرقمي.\n\nفكرة البرنامج هي فحص الرسائل والروابط المشبوهة فوراً، وتنبيه المستخدم بلغة بسيطة وقراءة صوتية واضحة.'
-          : '"Aman" is a Cybersecurity Diploma graduation project inspired by Saudi Vision 2030 to protect senior citizens from digital fraud by detecting suspicious messages and links.')
-      : '$warningBanner${localSecurityFallback(text)}';
+    String reply = isAboutAman
+        ? (widget.isArabic
+            ? 'تطبيق "أمان" هو مشروع تخرج في دبلوم الأمن السيبراني، مستلهم من رؤية السعودية 2030 للاهتمام بكبار السن وحمايتهم من الاحتيال الرقمي.\n\nفكرة البرنامج هي فحص الرسائل والروابط المشبوهة فوراً، وتنبيه المستخدم بلغة بسيطة وقراءة صوتية واضحة.'
+            : '"Aman" is a Cybersecurity Diploma graduation project inspired by Saudi Vision 2030 to protect senior citizens from digital fraud by detecting suspicious messages and links.')
+        : '$warningBanner${localSecurityFallback(text)}';
 
-  try {
-    if (apiKey.isNotEmpty) {
-      final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
+    try {
+      if (apiKey.isNotEmpty) {
+        final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
 
-      final securityNote = warnings.isNotEmpty
-          ? (widget.isArabic
-              ? 'ملاحظة: النص فيه مؤشرات احتيال (${warnings.join('، ')})، نبّه المستخدم بلطف ووضوح ثم أجب على سؤاله.'
-              : 'Note: Potential scam indicators detected (${warnings.join(', ')}). Warn the user clearly and answer their question.')
-          : '';
+        final securityNote = warnings.isNotEmpty
+            ? (widget.isArabic
+                ? 'ملاحظة: النص فيه مؤشرات احتيال (${warnings.join('، ')})، نبّه المستخدم بلطف ووضوح ثم أجب على سؤاله.'
+                : 'Note: Potential scam indicators detected (${warnings.join(', ')}). Warn the user clearly and answer their question.')
+            : '';
 
-      final prompt = widget.isArabic
-          ? '''
+        final prompt = widget.isArabic
+            ? '''
 أنت المساعد الذكي داخل تطبيق "أمان". أجب على أي سؤال يسأله المستخدم بشكل طبيعي وودود ومباشر، ولا تستخدم ردوداً آلية جامدة.
 
 معلومات عن التطبيق (اذكرها واشرحها إذا سألك المستخدم عن تطبيق أمان أو فكرة البرنامج):
@@ -1176,7 +1182,7 @@ if (!allowed) return;
 $securityNote
 رسالة المستخدم: $text
 '''
-          : '''
+            : '''
 You are the smart assistant inside the "Aman" app. Answer any user question naturally, warmly, and directly without robotic templates.
 
 App info (explain this if the user asks about Aman or the app's concept):
@@ -1188,37 +1194,10 @@ $securityNote
 User message: $text
 ''';
 
-      final response = await model.generateContent([Content.text(prompt)]);
-      final aiText = response.text?.trim() ?? '';
-      if (aiText.isNotEmpty) {
-        reply = warnings.isNotEmpty ? '$warningBanner$aiText' : aiText;
-      }
-    }
-  } catch (_) {
-  } finally {
-    if (mounted) {
-      setState(() {
-        messages.add(ChatMessage(text: reply, isUser: false));
-        sending = false;
-      });
-    }
-  }
-}
-
-    String reply = localSecurityFallback(text);
-
-    try {
-      if (apiKey.isNotEmpty) {
-        final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
-        final langInstruction = widget.isArabic
-            ? 'أجب باللغة العربية بأسلوب مبسط وواضح ومباشر في 3 أسطر كحد أقصى'
-            : 'Reply clearly and concisely in English in up to 3 lines';
-        final prompt =
-            'أنت المساعد الأمني الذكي داخل تطبيق "أمان" لحماية المستخدمين وكبار السن من الاحتيال الرقمي. $langInstruction على السؤال التالي: $text';
         final response = await model.generateContent([Content.text(prompt)]);
         final aiText = response.text?.trim() ?? '';
         if (aiText.isNotEmpty) {
-          reply = aiText;
+          reply = warnings.isNotEmpty ? '$warningBanner$aiText' : aiText;
         }
       }
     } catch (_) {
@@ -1318,9 +1297,7 @@ User message: $text
                                 ),
                               ),
                             ),
-                          ],
-                          if (!m.isUser) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 4),
                             InkWell(
                               onTap: () => readReplyAloud(i, m.text),
                               child: Row(
