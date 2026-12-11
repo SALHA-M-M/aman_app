@@ -1,3 +1,5 @@
+import 'package:flutter_tts/flutter_tts.dart';
+import 'scam_keywords.dart';
 import 'dart:async';
 import 'package:notification_listener_service/notification_event.dart';
 import 'package:notification_listener_service/notification_listener_service.dart';
@@ -930,6 +932,53 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   bool listeningVoice = false;
   int? speakingIndex;
   Timer? speakTimer;
+  final FlutterTts _flutterTts = FlutterTts();
+
+  Future<void> _speakText(String text, int index) async {
+    if (speakingIndex == index) {
+      speakTimer?.cancel();
+      await _flutterTts.stop();
+      if (mounted) {
+        setState(() => speakingIndex = null);
+      }
+      return;
+    }
+
+    speakTimer?.cancel();
+    await _flutterTts.stop();
+
+    final cleanText = text.replaceAll('⚠️', '').replaceAll('•', ' ').trim();
+    if (cleanText.isEmpty) return;
+
+    await _flutterTts.setLanguage(widget.isArabic ? 'ar-SA' : 'en-US');
+    await _flutterTts.setSpeechRate(0.45);
+    await _flutterTts.setPitch(1.0);
+    await _flutterTts.setVolume(1.0);
+
+    if (mounted) {
+      setState(() => speakingIndex = index);
+    }
+
+    _flutterTts.setCompletionHandler(() {
+      speakTimer?.cancel();
+      if (mounted) {
+        setState(() => speakingIndex = null);
+      }
+    });
+
+    _flutterTts.setCancelHandler(() {
+      speakTimer?.cancel();
+      if (mounted) {
+        setState(() => speakingIndex = null);
+      }
+    });
+
+    await _flutterTts.speak(cleanText);
+  }
+  List<String> _checkScamWarnings(String text) {
+    if (text.trim().isEmpty) return [];
+    return ScamKeywords.detectAllWarnings(text);
+}
 
   static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
 
@@ -1073,15 +1122,88 @@ if (!allowed) return;
     }
   }
 
-  Future<void> sendMessage([String? preset]) async {
-    final text = (preset ?? msgController.text).trim();
-    if (text.isEmpty || sending) return;
+ Future<void> sendMessage([String? preset]) async {
+  final text = (preset ?? msgController.text).trim();
+  if (text.isEmpty || sending) return;
 
-    setState(() {
-      messages.add(ChatMessage(text: text, isUser: true));
-      if (preset == null) msgController.clear();
-      sending = true;
-    });
+  setState(() {
+    messages.add(ChatMessage(text: text, isUser: true));
+    if (preset == null) msgController.clear();
+    sending = true;
+  });
+
+  final warnings = _checkScamWarnings(text);
+  final warningBanner = warnings.isNotEmpty
+      ? (widget.isArabic
+          ? '⚠️ تنبيه أمني: تم رصد مؤشرات احتيال (${warnings.join(' • ')})\n\n'
+          : '⚠️ Security Alert: Scam indicators detected (${warnings.join(' • ')})\n\n')
+      : '';
+
+  // رد احتياطي إذا انقطع الإنترنت
+  final lower = text.toLowerCase();
+  final isAboutAman = lower.contains('أمان') ||
+      lower.contains('امان') ||
+      lower.contains('فكرة') ||
+      lower.contains('البرنامج') ||
+      lower.contains('التطبيق') ||
+      lower.contains('aman');
+
+  String reply = isAboutAman
+      ? (widget.isArabic
+          ? 'تطبيق "أمان" هو مشروع تخرج في دبلوم الأمن السيبراني، مستلهم من رؤية السعودية 2030 للاهتمام بكبار السن وحمايتهم من الاحتيال الرقمي.\n\nفكرة البرنامج هي فحص الرسائل والروابط المشبوهة فوراً، وتنبيه المستخدم بلغة بسيطة وقراءة صوتية واضحة.'
+          : '"Aman" is a Cybersecurity Diploma graduation project inspired by Saudi Vision 2030 to protect senior citizens from digital fraud by detecting suspicious messages and links.')
+      : '$warningBanner${localSecurityFallback(text)}';
+
+  try {
+    if (apiKey.isNotEmpty) {
+      final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
+
+      final securityNote = warnings.isNotEmpty
+          ? (widget.isArabic
+              ? 'ملاحظة: النص فيه مؤشرات احتيال (${warnings.join('، ')})، نبّه المستخدم بلطف ووضوح ثم أجب على سؤاله.'
+              : 'Note: Potential scam indicators detected (${warnings.join(', ')}). Warn the user clearly and answer their question.')
+          : '';
+
+      final prompt = widget.isArabic
+          ? '''
+أنت المساعد الذكي داخل تطبيق "أمان". أجب على أي سؤال يسأله المستخدم بشكل طبيعي وودود ومباشر، ولا تستخدم ردوداً آلية جامدة.
+
+معلومات عن التطبيق (اذكرها واشرحها إذا سألك المستخدم عن تطبيق أمان أو فكرة البرنامج):
+- تطبيق "أمان" هو مشروع تخرج لبرنامج دبلوم الأمن السيبراني.
+- يستلهم مستهدفات رؤية السعودية 2030 في جودة الحياة والاهتمام بكبار السن وحمايتهم من الاحتيال الرقمي.
+- فكرته الأساسية: فحص الرسائل والروابط المشبوهة فوراً، وتقديم تنبيهات مبسطة وقراءة صوتية واضحة بواجهة سهلة تناسب كبار السن.
+
+$securityNote
+رسالة المستخدم: $text
+'''
+          : '''
+You are the smart assistant inside the "Aman" app. Answer any user question naturally, warmly, and directly without robotic templates.
+
+App info (explain this if the user asks about Aman or the app's concept):
+- "Aman" is a graduation project for a Cybersecurity Diploma program.
+- Inspired by Saudi Vision 2030 to enhance quality of life and protect senior citizens from digital fraud.
+- Core concept: instantly scanning suspicious messages and links, and providing simple alerts and clear voice readouts with a senior-friendly interface.
+
+$securityNote
+User message: $text
+''';
+
+      final response = await model.generateContent([Content.text(prompt)]);
+      final aiText = response.text?.trim() ?? '';
+      if (aiText.isNotEmpty) {
+        reply = warnings.isNotEmpty ? '$warningBanner$aiText' : aiText;
+      }
+    }
+  } catch (_) {
+  } finally {
+    if (mounted) {
+      setState(() {
+        messages.add(ChatMessage(text: reply, isUser: false));
+        sending = false;
+      });
+    }
+  }
+}
 
     String reply = localSecurityFallback(text);
 
@@ -1163,6 +1285,40 @@ if (!allowed) return;
                               height: 1.4,
                             ),
                           ),
+                          if (!m.isUser) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => _speakText(m.text, i),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_rounded,
+                                        size: 18,
+                                        color: AmanColors.primaryGreen,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isSpeaking
+                                            ? (widget.isArabic ? 'إيقاف' : 'Stop')
+                                            : (widget.isArabic ? 'استماع' : 'Listen'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AmanColors.primaryGreen,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (!m.isUser) ...[
                             const SizedBox(height: 8),
                             InkWell(
