@@ -2347,7 +2347,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
       ),
     );
   }
-
+}
 class AwarenessScreen extends StatelessWidget {
   final bool isArabic;
 
