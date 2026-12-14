@@ -934,66 +934,388 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   Timer? speakTimer;
   final FlutterTts _flutterTts = FlutterTts();
 
+  static const String apiKey =
+      String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
+
+  @override
+  void initState() {
+    super.initState();
+    messages = [
+      ChatMessage(
+        text: widget.isArabic
+            ? 'أهلاً بك! أنا مساعدك الأمني الذكي في أمان. اكتب سؤالك أو استخدم الإدخال الصوتي وسأساعدك فوراً.'
+            : 'Welcome! I am your AMAN security assistant. Type or use voice input for instant help.',
+        isUser: false,
+      ),
+    ];
+  }
+
+  @override
+  void dispose() {
+    speakTimer?.cancel();
+    _flutterTts.stop();
+    msgController.dispose();
+    super.dispose();
+  }
+
+  List<String> get quickPrompts => widget.isArabic
+      ? const [
+          'وصلتني رسالة من البنك تطلب OTP',
+          'كيف أعرف أن الرابط مزيف؟',
+          'اتصل بي شخص يدّعي أنه من الدعم الفني',
+        ]
+      : const [
+          'Got a bank message asking for OTP',
+          'How do I spot a fake link?',
+          'Caller claims to be tech support',
+        ];
+
+  List<String> _checkScamWarnings(String text) {
+    if (text.trim().isEmpty) return [];
+    return ScamKeywords.detectAllWarnings(text);
+  }
+
+  String _detectRiskLevel(String text, List<String> warnings) {
+    final q = text.toLowerCase();
+
+    const highRiskWords = [
+      'otp',
+      'رمز التحقق',
+      'كلمة المرور',
+      'الرقم السري',
+      'بطاقة',
+      'فيزا',
+      'مدى',
+      'cvv',
+      'تحويل',
+      'إيقاف الحساب',
+      'تجميد',
+      'نفاذ',
+      'أبشر',
+      'محكمة',
+      'مخالفة',
+    ];
+
+    final hasHighRisk = warnings.isNotEmpty ||
+        highRiskWords.any((word) => q.contains(word.toLowerCase()));
+
+    if (hasHighRisk) {
+      return 'danger';
+    }
+
+    const mediumRiskWords = [
+      'http',
+      'www',
+      '.com',
+      '.ly',
+      'رابط',
+      'مكافأة',
+      'جائزة',
+      'عاجل',
+      'تحديث',
+      'مكالمة',
+      'دعم',
+      'link',
+      'urgent',
+      'verify',
+      'prize',
+    ];
+
+    final hasMediumRisk =
+        mediumRiskWords.any((word) => q.contains(word.toLowerCase()));
+    if (hasMediumRisk) {
+      return 'suspicious';
+    }
+
+    return 'safe';
+  }
+
+  ({Color color, Color bgColor, String title, IconData icon}) _riskStyle(
+    String level,
+  ) {
+    switch (level) {
+      case 'danger':
+        return (
+          color: const Color(0xFFC62828),
+          bgColor: const Color(0xFFFFEBEE),
+          title: widget.isArabic ? 'تنبيه خطير جداً' : 'High Risk Alert',
+          icon: Icons.gpp_bad_rounded,
+        );
+      case 'suspicious':
+        return (
+          color: const Color(0xFFD98200),
+          bgColor: const Color(0xFFFFF8E1),
+          title: widget.isArabic ? 'تنبيه: محتوى مشبوه' : 'Suspicious Content',
+          icon: Icons.warning_amber_rounded,
+        );
+      default:
+        return (
+          color: const Color(0xFF1E7E34),
+          bgColor: const Color(0xFFE8F5E9),
+          title: widget.isArabic ? 'الوضع آمن' : 'Safe Status',
+          icon: Icons.verified_user_rounded,
+        );
+    }
+  }
+
   Future<void> _speakText(String text, int index) async {
-  if (speakingIndex == index) {
+    if (speakingIndex == index) {
+      speakTimer?.cancel();
+      await _flutterTts.stop();
+      if (mounted) {
+        setState(() => speakingIndex = null);
+      }
+      return;
+    }
+
     speakTimer?.cancel();
     await _flutterTts.stop();
-    if (mounted) {
-      setState(() => speakingIndex = null);
+
+    final cleanText = text.replaceAll('⚠️', '').replaceAll('•', ' ').trim();
+    if (cleanText.isEmpty) return;
+
+    if (widget.isArabic) {
+      final langs = await _flutterTts.getLanguages;
+      String chosenLang = 'ar-SA';
+      if (langs is List) {
+        final list = langs.map((e) => e.toString()).toList();
+        if (list.contains('ar-SA')) {
+          chosenLang = 'ar-SA';
+        } else {
+          chosenLang = list.firstWhere(
+            (l) => l.toLowerCase().startsWith('ar'),
+            orElse: () => 'ar-SA',
+          );
+        }
+      }
+      await _flutterTts.setLanguage(chosenLang);
+    } else {
+      await _flutterTts.setLanguage('en-US');
     }
-    return;
+
+    await _flutterTts.setSpeechRate(0.45);
+    await _flutterTts.setPitch(1.0);
+    await _flutterTts.setVolume(1.0);
+
+    if (mounted) {
+      setState(() => speakingIndex = index);
+    }
+
+    _flutterTts.setCompletionHandler(() {
+      speakTimer?.cancel();
+      if (mounted) {
+        setState(() => speakingIndex = null);
+      }
+    });
+
+    _flutterTts.setCancelHandler(() {
+      speakTimer?.cancel();
+      if (mounted) {
+        setState(() => speakingIndex = null);
+      }
+    });
+
+    await _flutterTts.speak(cleanText);
   }
 
-  speakTimer?.cancel();
-  await _flutterTts.stop();
+  Future<void> readReplyAloud(int index, String text) async {
+    await _speakText(text, index);
+  }
 
-  final cleanText = text.replaceAll('⚠️', '').replaceAll('•', ' ').trim();
-  if (cleanText.isEmpty) return;
+  void toggleVoiceInput() async {
+    final allowed = await requestMicPermission(context, widget.isArabic);
+    if (!allowed) return;
+    if (listeningVoice) {
+      setState(() => listeningVoice = false);
+      return;
+    }
 
-  if (widget.isArabic) {
-    final langs = await _flutterTts.getLanguages;
-    String chosenLang = 'ar-SA';
-    if (langs is List) {
-      final list = langs.map((e) => e.toString()).toList();
-      if (list.contains('ar-SA')) {
-        chosenLang = 'ar-SA';
-      } else {
-        chosenLang = list.firstWhere(
-          (l) => l.toLowerCase().startsWith('ar'),
-          orElse: () => 'ar-SA',
-        );
+    SystemSound.play(SystemSoundType.click);
+    setState(() => listeningVoice = true);
+
+    final sampleSpeech = widget.isArabic
+        ? 'وصلتني رسالة تطلب رمز التحقق OTP وتقول إن الحساب سيُوقف'
+        : 'I received a message asking for an OTP code saying my account will be suspended';
+
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.mic,
+                  color: AmanColors.primaryGreen,
+                  size: 28,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  widget.isArabic ? 'الإدخال الصوتي جاهز' : 'Voice Input Ready',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AmanColors.navyText,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              widget.isArabic
+                  ? 'يمكنكِ استخدام ميكروفون لوحة المفاتيح للتحدث مباشرة، أو إدراج عبارة صوتية تجريبية:'
+                  : 'Use your keyboard mic to speak or insert a sample voice phrase:',
+              style: const TextStyle(color: AmanColors.mutedSlate),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  msgController.text = sampleSpeech;
+                  listeningVoice = false;
+                });
+              },
+              icon: const Icon(Icons.record_voice_over),
+              label: Text(
+                widget.isArabic
+                    ? 'إدراج نص صوتي تجريبي'
+                    : 'Insert Sample Voice Text',
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() => listeningVoice = false);
+              },
+              child: Text(widget.isArabic ? 'حسناً' : 'Done'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      if (mounted) setState(() => listeningVoice = false);
+    });
+  }
+
+  String localSecurityFallback(String question) {
+    final q = question.toLowerCase();
+    if (widget.isArabic) {
+      if (q.contains('otp') || q.contains('رمز') || q.contains('البنك')) {
+        return 'تنبيه مهم: البنوك والجهات الرسمية لا تطلب رمز التحقق (OTP) أو الرقم السري أبداً. تجاهل الرسالة ولا تشارك الرمز مع أي شخص.';
+      }
+      if (q.contains('رابط') || q.contains('مزيف') || q.contains('http')) {
+        return 'تأكد من اسم النطاق الرسمي للجهة، وتجنب الروابط المختصرة (مثل bit.ly) أو الروابط التي تطلب تحديث بياناتك بشكل عاجل.';
+      }
+      if (q.contains('اتصل') || q.contains('مكالمة') || q.contains('الدعم')) {
+        return 'أنهِ المكالمة فوراً إذا طلب المتصل بيانات بنكية أو تحميل تطبيق للتحكم عن بُعد، وتواصل أنت عبر الرقم الرسمي المعتمد للجهة.';
+      }
+      return 'نصيحة أمان: لا تتعجل في اتخاذ أي إجراء مالي أو مشاركة بياناتك الشخصية، ويمكنك فحص أي نص أو رابط في تبويب "الفحص" للتأكد منه.';
+    } else {
+      if (q.contains('otp') || q.contains('bank') || q.contains('code')) {
+        return 'Important: Banks and official entities never ask for your OTP or PIN. Do not share the code or click embedded links.';
+      }
+      if (q.contains('link') || q.contains('fake') || q.contains('http')) {
+        return 'Verify the official domain carefully and avoid shortened links (such as bit.ly) or urgent credential requests.';
+      }
+      return 'Safety tip: Pause before taking urgent action or sharing personal details, and scan the message in the Scan tab.';
+    }
+  }
+
+  Future<void> sendMessage([String? preset]) async {
+    final text = (preset ?? msgController.text).trim();
+    if (text.isEmpty || sending) return;
+
+    setState(() {
+      messages.add(ChatMessage(text: text, isUser: true));
+      if (preset == null) msgController.clear();
+      sending = true;
+    });
+
+    final warnings = _checkScamWarnings(text);
+    final warningBanner = warnings.isNotEmpty
+        ? (widget.isArabic
+            ? '⚠️ تنبيه أمني: تم رصد مؤشرات احتيال (${warnings.join(' • ')})\n\n'
+            : '⚠️ Security Alert: Scam indicators detected (${warnings.join(' • ')})\n\n')
+        : '';
+
+    final lower = text.toLowerCase();
+    final isAboutAman = lower.contains('أمان') ||
+        lower.contains('امان') ||
+        lower.contains('فكرة') ||
+        lower.contains('البرنامج') ||
+        lower.contains('التطبيق') ||
+        lower.contains('aman');
+
+    String reply = isAboutAman
+        ? (widget.isArabic
+            ? 'تطبيق "أمان" هو مشروع تخرج في دبلوم الأمن السيبراني، مستلهم من رؤية السعودية 2030 للاهتمام بكبار السن وحمايتهم من الاحتيال الرقمي.\n\nفكرة البرنامج هي فحص الرسائل والروابط المشبوهة فوراً، وتنبيه المستخدم بلغة بسيطة وقراءة صوتية واضحة.'
+            : '"Aman" is a Cybersecurity Diploma graduation project inspired by Saudi Vision 2030 to protect senior citizens from digital fraud by detecting suspicious messages and links.')
+        : '$warningBanner${localSecurityFallback(text)}';
+
+    try {
+      if (apiKey.isNotEmpty) {
+        final model =
+            GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
+
+        final securityNote = warnings.isNotEmpty
+            ? (widget.isArabic
+                ? 'ملاحظة: النص فيه مؤشرات احتيال (${warnings.join('، ')})، نبّه المستخدم بلطف ووضوح ثم أجب على سؤاله.'
+                : 'Note: Potential scam indicators detected (${warnings.join(', ')}). Warn the user clearly and answer their question.')
+            : '';
+
+        final prompt = widget.isArabic
+            ? '''
+أنت المساعد الذكي داخل تطبيق "أمان". أجب على أي سؤال يسأله المستخدم بشكل طبيعي وودود ومباشر، ولا تستخدم ردوداً آلية جامدة.
+
+معلومات عن التطبيق (اذكرها واشرحها إذا سألك المستخدم عن تطبيق أمان أو فكرة البرنامج):
+- تطبيق "أمان" هو مشروع تخرج لبرنامج دبلوم الأمن السيبراني.
+- يستلهم مستهدفات رؤية السعودية 2030 في جودة الحياة والاهتمام بكبار السن وحمايتهم من الاحتيال الرقمي.
+- فكرته الأساسية: فحص الرسائل والروابط المشبوهة فوراً، وتقديم تنبيهات مبسطة وقراءة صوتية واضحة بواجهة سهلة تناسب كبار السن.
+
+$securityNote
+رسالة المستخدم: $text
+'''
+            : '''
+You are the smart assistant inside the "Aman" app. Answer any user question naturally, warmly, and directly without robotic templates.
+
+App info (explain this if the user asks about Aman or the app's concept):
+- "Aman" is a graduation project for a Cybersecurity Diploma program.
+- Inspired by Saudi Vision 2030 to enhance quality of life and protect senior citizens from digital fraud.
+- Core concept: instantly scanning suspicious messages and links, and providing simple alerts and clear voice readouts with a senior-friendly interface.
+
+$securityNote
+User message: $text
+''';
+
+        final response = await model.generateContent([Content.text(prompt)]);
+        final aiText = response.text?.trim() ?? '';
+        if (aiText.isNotEmpty) {
+          reply = warnings.isNotEmpty ? '$warningBanner$aiText' : aiText;
+        }
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) {
+        setState(() {
+          messages.add(ChatMessage(text: reply, isUser: false));
+          sending = false;
+        });
       }
     }
-    await _flutterTts.setLanguage(chosenLang);
-  } else {
-    await _flutterTts.setLanguage('en-US');
   }
 
-  await _flutterTts.setSpeechRate(0.45);
-  await _flutterTts.setPitch(1.0);
-  await _flutterTts.setVolume(1.0);
-
-  if (mounted) {
-    setState(() => speakingIndex = index);
-  }
-
-  _flutterTts.setCompletionHandler(() {
-    speakTimer?.cancel();
-    if (mounted) {
-      setState(() => speakingIndex = null);
-    }
-  });
-
-  _flutterTts.setCancelHandler(() {
-    speakTimer?.cancel();
-    if (mounted) {
-      setState(() => speakingIndex = null);
-    }
-  });
-
-  await _flutterTts.speak(cleanText);
-}
-
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.isArabic ? 'المساعد الذكي - أمان' : 'Smart Assistant - AMAN',
+        ),
 Future<void> readReplyAloud(int index, String text) async {
   await _speakText(text, index);
 }
