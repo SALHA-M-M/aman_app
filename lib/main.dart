@@ -935,14 +935,68 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   final FlutterTts _flutterTts = FlutterTts();
 
   Future<void> _speakText(String text, int index) async {
-    if (speakingIndex == index) {
-      speakTimer?.cancel();
-      await _flutterTts.stop();
-      if (mounted) {
-        setState(() => speakingIndex = null);
-      }
-      return;
+  if (speakingIndex == index) {
+    speakTimer?.cancel();
+    await _flutterTts.stop();
+    if (mounted) {
+      setState(() => speakingIndex = null);
     }
+    return;
+  }
+
+  speakTimer?.cancel();
+  await _flutterTts.stop();
+
+  final cleanText = text.replaceAll('⚠️', '').replaceAll('•', ' ').trim();
+  if (cleanText.isEmpty) return;
+
+  if (widget.isArabic) {
+    final langs = await _flutterTts.getLanguages;
+    String chosenLang = 'ar-SA';
+    if (langs is List) {
+      final list = langs.map((e) => e.toString()).toList();
+      if (list.contains('ar-SA')) {
+        chosenLang = 'ar-SA';
+      } else {
+        chosenLang = list.firstWhere(
+          (l) => l.toLowerCase().startsWith('ar'),
+          orElse: () => 'ar-SA',
+        );
+      }
+    }
+    await _flutterTts.setLanguage(chosenLang);
+  } else {
+    await _flutterTts.setLanguage('en-US');
+  }
+
+  await _flutterTts.setSpeechRate(0.45);
+  await _flutterTts.setPitch(1.0);
+  await _flutterTts.setVolume(1.0);
+
+  if (mounted) {
+    setState(() => speakingIndex = index);
+  }
+
+  _flutterTts.setCompletionHandler(() {
+    speakTimer?.cancel();
+    if (mounted) {
+      setState(() => speakingIndex = null);
+    }
+  });
+
+  _flutterTts.setCancelHandler(() {
+    speakTimer?.cancel();
+    if (mounted) {
+      setState(() => speakingIndex = null);
+    }
+  });
+
+  await _flutterTts.speak(cleanText);
+}
+
+Future<void> readReplyAloud(int index, String text) async {
+  await _speakText(text, index);
+}
 
     speakTimer?.cancel();
     await _flutterTts.stop();
@@ -979,6 +1033,88 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   List<String> _checkScamWarnings(String text) {
     if (text.trim().isEmpty) return [];
     return ScamKeywords.detectAllWarnings(text);
+  }
+  String _detectRiskLevel(String text, List<String> warnings) {
+    final q = text.toLowerCase();
+
+    final highRiskWords = [
+      'otp',
+      'رمز التحقق',
+      'كلمة المرور',
+      'الرقم السري',
+      'بطاقة',
+      'فيزا',
+      'مدى',
+      'cvv',
+      'تحويل',
+      'إيقاف الحساب',
+      'تجميد',
+      'نفاذ',
+      'أبشر',
+      'محكمة',
+      'مخالفة',
+    ];
+
+    final hasHighRisk = warnings.isNotEmpty ||
+        highRiskWords.any((word) => q.contains(word.toLowerCase()));
+
+    if (hasHighRisk) {
+      return 'danger'; // أحمر: خطير جداً
+    }
+
+    final mediumRiskWords = [
+      'http',
+      'www',
+      '.com',
+      '.ly',
+      'رابط',
+      'مكافأة',
+      'جائزة',
+      'عاجل',
+      'تحديث',
+      'مكالمة',
+      'دعم',
+      'link',
+      'urgent',
+      'verify',
+      'prize',
+    ];
+
+    final hasMediumRisk =
+        mediumRiskWords.any((word) => q.contains(word.toLowerCase()));
+    if (hasMediumRisk) {
+      return 'suspicious'; // أصفر: مشبوه / يحتاج تحقق
+    }
+
+    return 'safe'; // أخضر: آمن
+  }
+
+  ({Color color, Color bgColor, String title, IconData icon}) _riskStyle(
+    String level,
+  ) {
+    switch (level) {
+      case 'danger':
+        return (
+          color: const Color(0xFFC62828), // أحمر واضح
+          bgColor: const Color(0xFFFFEBEE),
+          title: widget.isArabic ? 'تنبيه خطير جداً' : 'High Risk Alert',
+          icon: Icons.gpp_bad_rounded,
+        );
+      case 'suspicious':
+        return (
+          color: const Color(0xFFD98200), // أصفر/عنبر واضح
+          bgColor: const Color(0xFFFFF8E1),
+          title: widget.isArabic ? 'تنبيه: محتوى مشبوه' : 'Suspicious Content',
+          icon: Icons.warning_amber_rounded,
+        );
+      default:
+        return (
+          color: const Color(0xFF1E7E34), // أخضر أمان
+          bgColor: const Color(0xFFE8F5E9),
+          title: widget.isArabic ? 'الوضع آمن' : 'Safe Status',
+          icon: Icons.verified_user_rounded,
+        );
+    }
   }
 
   static const String apiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
@@ -1338,6 +1474,51 @@ User message: $text
                   style: const TextStyle(color: AmanColors.mutedSlate),
                 ),
               ),
+              Builder(
+              builder: (context) {
+                final lastUserText = messages
+                    .lastWhere(
+                      (m) => m.isUser,
+                      orElse: () => ChatMessage(text: '', isUser: true),
+                    )
+                    .text;
+
+                final warnings = _checkScamWarnings(lastUserText);
+                final level = lastUserText.trim().isEmpty
+                    ? 'safe'
+                    : _detectRiskLevel(lastUserText, warnings);
+                final style = _riskStyle(level);
+
+                return Container(
+                  margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: style.bgColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: style.color, width: 1.5),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(style.icon, color: style.color, size: 22),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          style.title,
+                          style: TextStyle(
+                            color: style.color,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             SafeArea(
               top: false,
               child: Padding(
@@ -1388,6 +1569,7 @@ User message: $text
     );
   }
 }
+
 
 class SmartShieldTab extends StatefulWidget {
   final bool isArabic;
