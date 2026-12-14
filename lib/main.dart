@@ -2721,3 +2721,203 @@ class AboutProjectScreen extends StatelessWidget {
     );
   }
 }
+class ResultScreen extends StatefulWidget {
+  final bool isArabic;
+  final int score;
+  final String verdict;
+  final String advice;
+  final String contentPreview;
+
+  const ResultScreen({
+    super.key,
+    required this.isArabic,
+    required this.score,
+    required this.verdict,
+    required this.advice,
+    required this.contentPreview,
+  });
+
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  bool readingAloud = false;
+  Timer? timer;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  String get spokenWarningText {
+    if (widget.isArabic) {
+      return '${widget.verdict}. مستوى الخطورة ${widget.score} من 100. التوصية: ${widget.advice}';
+    } else {
+      return '${widget.verdict}. Risk score ${widget.score} out of 100. Advice: ${widget.advice}';
+    }
+  }
+
+  void toggleReadWarning() {
+    timer?.cancel();
+    if (readingAloud) {
+      setState(() => readingAloud = false);
+      return;
+    }
+    SystemSound.play(widget.score >= 65 ? SystemSoundType.alert : SystemSoundType.click);
+    setState(() => readingAloud = true);
+    timer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => readingAloud = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool highRisk = widget.score >= 65;
+    final Color accent = highRisk ? AmanColors.dangerRed : AmanColors.primaryGreen;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.isArabic ? 'نتيجة التحليل' : 'Analysis Result')),
+      body: AmanWatermarkBackground(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                color: accent.withOpacity(0.08),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Icon(
+                        highRisk ? Icons.warning_amber_rounded : Icons.check_circle,
+                        color: accent,
+                        size: 54,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        widget.isArabic
+                            ? 'مستوى الخطورة: ${widget.score} / 100'
+                            : 'Risk Score: ${widget.score} / 100',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: accent),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(widget.verdict, style: const TextStyle(fontSize: 16, color: AmanColors.navyText)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: toggleReadWarning,
+                icon: Icon(readingAloud ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
+                label: Text(
+                  readingAloud
+                      ? (widget.isArabic ? 'إيقاف قراءة التحذير...' : 'Stop Reading Warning...')
+                      : (widget.isArabic ? 'قراءة التحذير بالصوت' : 'Read Warning Aloud'),
+                ),
+              ),
+              if (readingAloud) ...[
+                const SizedBox(height: 10),
+                Card(
+                  color: AmanColors.mintCard,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      spokenWarningText,
+                      style: const TextStyle(color: AmanColors.navyText, height: 1.4),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text(
+                widget.isArabic ? 'التوصية:' : 'Recommendation:',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+              ),
+              const SizedBox(height: 6),
+              Text(widget.advice, style: const TextStyle(color: AmanColors.mutedSlate)),
+              const SizedBox(height: 16),
+              Text(
+                widget.isArabic ? 'المحتوى المفحوص:' : 'Scanned Content:',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AmanColors.navyText),
+              ),
+              const SizedBox(height: 6),
+              Text(widget.contentPreview, style: const TextStyle(color: AmanColors.mutedSlate)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HistoryScreen extends StatelessWidget {
+  final bool isArabic;
+  final List<ScanRecord> history;
+  final VoidCallback onClearHistory;
+
+  const HistoryScreen({
+    super.key,
+    required this.isArabic,
+    required this.history,
+    required this.onClearHistory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isArabic ? 'سجل الفحوصات' : 'Scan History',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AmanColors.navyText),
+              ),
+              if (history.isNotEmpty)
+                TextButton(
+                  onPressed: onClearHistory,
+                  child: Text(
+                    isArabic ? 'حذف السجل' : 'Clear History',
+                    style: const TextStyle(color: AmanColors.dangerRed),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: history.isEmpty
+              ? Center(
+                  child: Text(isArabic ? 'لا توجد فحوصات مسجلة حالياً' : 'No scan records yet'),
+                )
+              : ListView.builder(
+                  itemCount: history.length,
+                  itemBuilder: (_, i) {
+                    final item = history[i];
+                    final isRisk = item.riskScore >= 65;
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: ListTile(
+                        leading: Icon(
+                          isRisk ? Icons.error_outline : Icons.verified_outlined,
+                          color: isRisk ? AmanColors.dangerRed : AmanColors.primaryGreen,
+                        ),
+                        title: Text(
+                          '${item.type} (${item.riskScore}/100)',
+                          style: const TextStyle(color: AmanColors.navyText),
+                        ),
+                        subtitle: Text(item.summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
