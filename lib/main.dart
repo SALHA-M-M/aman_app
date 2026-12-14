@@ -134,36 +134,38 @@ class AmanWatermarkBackground extends StatelessWidget {
 
   const AmanWatermarkBackground({super.key, required this.child});
 
-  @override
+@override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: Center(
-              child: Opacity(
-                opacity: 0.06,
-                child: Image.asset(
-                  'assets/logo.png',
-                  width: 240,
-                  height: 240,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.shield,
-                    size: 210,
-                    color: AmanColors.primaryGreen,
+    return Container(
+      color: const Color(0xFFF6FBF8),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: Opacity(
+                  opacity: 0.06,
+                  child: Image.asset(
+                    'assets/logo.png',
+                    width: 240,
+                    height: 240,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.shield,
+                      size: 210,
+                      color: AmanColors.primaryGreen,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        child,
-      ],
+          child,
+        ],
+      ),
     );
   }
 }
-
 class AmanApp extends StatefulWidget {
   const AmanApp({super.key});
 
