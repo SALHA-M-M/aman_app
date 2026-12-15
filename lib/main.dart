@@ -2184,8 +2184,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
       errorMessage = null;
     });
 
-    try {
-      int score = 20;
+   int score = 20;
       String verdict = widget.isArabic ? 'آمن مبدئياً' : 'Likely Safe';
       String advice = widget.isArabic
           ? 'لا توجد مؤشرات احتيال واضحة، ومع ذلك تجنبي مشاركة البيانات الحساسة.'
@@ -2205,6 +2204,18 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
         advice = widget.isArabic
             ? 'لا تضغطي على أي رابط ولا تشاركي أرقام الحسابات أو رموز التحقق.'
             : 'Do not click any link or share account details or verification codes.';
+      } else if (lower.contains('تنبيه') ||
+          lower.contains('عاجل') ||
+          lower.contains('تأكيد') ||
+          lower.contains('شحنتك') ||
+          lower.contains('مراجعة') ||
+          lower.contains('urgent') ||
+          lower.contains('verify')) {
+        score = 50;
+        verdict = widget.isArabic ? 'محتوى مشبوه - يحتاج انتباه' : 'Suspicious Content - Caution';
+        advice = widget.isArabic
+            ? 'تحققي من المصدر رسمياً قبل التفاعل أو إرسال أي معلومات.'
+            : 'Verify the source officially before responding or sharing details.';
       }
 
       if (apiKey.isNotEmpty) {
@@ -2777,7 +2788,13 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   Widget build(BuildContext context) {
     final bool highRisk = widget.score >= 65;
-    final Color accent = highRisk ? AmanColors.dangerRed : AmanColors.primaryGreen;
+    final bool mediumRisk = !highRisk && widget.score >= 40;
+    final Color accent = highRisk
+        ? AmanColors.dangerRed
+        : (mediumRisk ? Colors.amber.shade800 : AmanColors.primaryGreen);
+    final IconData statusIcon = highRisk
+        ? Icons.warning_amber_rounded
+        : (mediumRisk ? Icons.info_rounded : Icons.check_circle);
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.isArabic ? 'نتيجة التحليل' : 'Analysis Result')),
@@ -2793,16 +2810,10 @@ class _ResultScreenState extends State<ResultScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      Icon(
-                        highRisk ? Icons.warning_amber_rounded : Icons.check_circle,
-                        color: accent,
-                        size: 54,
-                      ),
+                      Icon(statusIcon, color: accent, size: 54),
                       const SizedBox(height: 10),
                       Text(
-                        widget.isArabic
-                            ? 'مستوى الخطورة: ${widget.score} / 100'
-                            : 'Risk Score: ${widget.score} / 100',
+                        widget.isArabic ? 'مستوى الخطورة: ${widget.score} / 100' : 'Risk Score: ${widget.score} / 100',
                         style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: accent),
                       ),
                       const SizedBox(height: 6),
@@ -2854,7 +2865,6 @@ class _ResultScreenState extends State<ResultScreen> {
       ),
     );
   }
-}
 
 class HistoryScreen extends StatelessWidget {
   final bool isArabic;
