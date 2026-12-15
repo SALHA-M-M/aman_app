@@ -2170,7 +2170,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
     }
   }
 
-  Future<void> runScan() async {
+ Future<void> runScan() async {
     final text = inputController.text.trim();
     if (text.isEmpty && pickedBytes == null) {
       setState(() => errorMessage = widget.isArabic
@@ -2184,7 +2184,8 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
       errorMessage = null;
     });
 
-   int score = 20;
+    try {
+      int score = 20;
       String verdict = widget.isArabic ? 'آمن مبدئياً' : 'Likely Safe';
       String advice = widget.isArabic
           ? 'لا توجد مؤشرات احتيال واضحة، ومع ذلك تجنبي مشاركة البيانات الحساسة.'
@@ -2259,7 +2260,7 @@ class _ScanCenterScreenState extends State<ScanCenterScreen> {
           ),
         ),
       );
-    } catch (e) {
+ } catch (e) {
       setState(() => errorMessage = widget.isArabic ? 'تعذر إتمام الفحص: $e' : 'Scan failed: $e');
     } finally {
       if (mounted) {
@@ -2865,6 +2866,7 @@ class _ResultScreenState extends State<ResultScreen> {
       ),
     );
   }
+ } 
 
 class HistoryScreen extends StatelessWidget {
   final bool isArabic;
