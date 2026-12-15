@@ -2803,33 +2803,7 @@ class _ResultScreenState extends State<ResultScreen> {
     }
   }
 
-Future<void> toggleReadWarning() async {
-    timer?.cancel();
-    if (readingAloud) {
-      await _tts.stop();
-      if (mounted) {
-        setState(() => readingAloud = false);
-      }
-      return;
-    }
 
-    if (mounted) {
-      setState(() => readingAloud = true);
-    }
-
-    await _tts.setLanguage(widget.isArabic ? 'ar-SA' : 'en-US');
-    await _tts.setSpeechRate(0.45);
-    await _tts.setPitch(1.0);
-    await _tts.awaitSpeakCompletion(true);
-
-    _tts.setCompletionHandler(() {
-      if (mounted) {
-        setState(() => readingAloud = false);
-      }
-    });
-
-    await _tts.speak(spokenWarningText);
-  }
 
   @override
   Widget build(BuildContext context) {
