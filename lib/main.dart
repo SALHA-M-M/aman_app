@@ -2803,17 +2803,32 @@ class _ResultScreenState extends State<ResultScreen> {
     }
   }
 
-  void toggleReadWarning() {
+Future<void> toggleReadWarning() async {
     timer?.cancel();
     if (readingAloud) {
-      setState(() => readingAloud = false);
+      await _tts.stop();
+      if (mounted) {
+        setState(() => readingAloud = false);
+      }
       return;
     }
-    SystemSound.play(widget.score >= 65 ? SystemSoundType.alert : SystemSoundType.click);
-    setState(() => readingAloud = true);
-    timer = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => readingAloud = false);
+
+    if (mounted) {
+      setState(() => readingAloud = true);
+    }
+
+    await _tts.setLanguage(widget.isArabic ? 'ar-SA' : 'en-US');
+    await _tts.setSpeechRate(0.45);
+    await _tts.setPitch(1.0);
+    await _tts.awaitSpeakCompletion(true);
+
+    _tts.setCompletionHandler(() {
+      if (mounted) {
+        setState(() => readingAloud = false);
+      }
     });
+
+    await _tts.speak(spokenWarningText);
   }
 
   @override
