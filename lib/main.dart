@@ -2751,17 +2751,47 @@ class ResultScreen extends StatefulWidget {
     required this.contentPreview,
   });
 
-  @override
+ @override
   State<ResultScreen> createState() => _ResultScreenState();
 }
 
 class _ResultScreenState extends State<ResultScreen> {
   bool readingAloud = false;
   Timer? timer;
+  final FlutterTts _tts = FlutterTts();
+
+  Future<void> toggleReadWarning() async {
+    if (readingAloud) {
+      await _tts.stop();
+      timer?.cancel();
+      if (mounted) {
+        setState(() => readingAloud = false);
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() => readingAloud = true);
+    }
+
+    await _tts.setLanguage(widget.isArabic ? 'ar-SA' : 'en-US');
+    await _tts.setSpeechRate(0.45);
+    await _tts.setPitch(1.0);
+    await _tts.awaitSpeakCompletion(true);
+
+    _tts.setCompletionHandler(() {
+      if (mounted) {
+        setState(() => readingAloud = false);
+      }
+    });
+
+    await _tts.speak(spokenWarningText);
+  }
 
   @override
   void dispose() {
     timer?.cancel();
+    _tts.stop();
     super.dispose();
   }
 
